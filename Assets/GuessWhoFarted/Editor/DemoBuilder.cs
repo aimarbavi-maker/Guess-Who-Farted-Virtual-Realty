@@ -26,7 +26,7 @@ namespace GuessWhoFarted.EditorTools
         const string ScenesDir = Root + "/Scenes";
         const string Kenney = "Assets/ThirdParty/Kenney/FurnitureKit/Models/";
         const string BackpackModel = "Assets/ThirdParty/Quaternius/Backpack/BackpackA.fbx";
-        const string RulerModel = "Assets/ThirdParty/PolyPizza/Ruler.fbx";
+        const string RulerModel = "Assets/ThirdParty/PolyPizza/V9/ruler_g2.fbx"; // "Ruler" by Poly by Google, CC-BY 3.0 (v9)
         const string FolderModel = "Assets/ThirdParty/PolyPizza/Folder.fbx";
         const string FontFile = "Assets/ThirdParty/Fonts/LilitaOne/LilitaOne-Regular.ttf";
         const int PlayerLayer = 8;
@@ -348,6 +348,9 @@ namespace GuessWhoFarted.EditorTools
             fart.leftHand = left.transform;
             fart.rightHand = right.transform;
             fart.identity = identity;
+            fart.coverAction = Action("Cover Fart", InputActionType.Button, "<XRController>{RightHand}/{PrimaryButton}");
+            fart.coughAction = Action("Fake Cough", InputActionType.Button, "<XRController>{RightHand}/{SecondaryButton}");
+            BuildRoulette(fart, right.transform);
 
             // Teacher tool: a ruler on the belt (set up as a grabbable after the collider cleanup below).
             var ruler = AlongZ(RulerModel, rig.transform, "Ruler", 0.45f, Vector3.zero, Quaternion.identity, Quaternion.Euler(0f, -90f, 0f));
@@ -401,7 +404,7 @@ namespace GuessWhoFarted.EditorTools
             HandGrabInteractor(leftFollower, true);
             HandGrabInteractor(rightFollower, false);
             RulerOnBelt(ruler, teacherBody);
-            BuildHandCamera(rig.transform, camGo.transform);
+            rig.AddComponent<ThirdPersonView>().mainCamera = cam;
             var prefab = PrefabUtility.SaveAsPrefabAsset(rig, $"{Gen}/PlayerRig.prefab");
             Object.DestroyImmediate(rig);
             return prefab;
@@ -501,11 +504,10 @@ namespace GuessWhoFarted.EditorTools
             lockerLabel.color = new Color(0.25f, 0.18f, 0.05f);
             menu.restartButton = MenuButton(page2, y, "Restart class", "blue", out _, out _); y -= step;
             menu.lobbyButton = MenuButton(page2, y, "Back to lobby", "blue", out _, out _); y -= step;
-            menu.cameraButton = MenuButton(page2, y, "Camera", "red", out menu.cameraLabel, out menu.cameraBackground);
+            menu.cameraButton = MenuButton(page2, y, "3rd person", "red", out menu.cameraLabel, out menu.cameraBackground);
             var page3 = Page("Page 3");
             y = 0.12f;
-            menu.cameraModeButton = MenuButton(page3, y, "Camera mode", "blue", out menu.cameraModeLabel, out _); y -= step;
-            menu.fovButton = MenuButton(page3, y, "FOV", "blue", out menu.fovLabel, out _);
+            menu.cameraModeButton = MenuButton(page3, y, "3rd person distance", "blue", out menu.cameraModeLabel, out _);
             menu.mainPages = new[] { page1.gameObject, page2.gameObject, page3.gameObject };
             float arrowsY = 0.12f - step * 5.3f;
             menu.prevPageButton = MenuButton(main, arrowsY, "<", "yellow", out var prevLabel, out _, -0.11f, 0.07f);
@@ -526,6 +528,55 @@ namespace GuessWhoFarted.EditorTools
             lockerHint.color = new Color(0.8f, 0.85f, 0.95f);
             y -= step * 1.5f;
             menu.lockerBackButton = MenuButton(locker, y, "Back", "blue", out _, out _);
+        }
+
+        /// <summary>The cough roulette on top of the right forearm: a dial (drawn at runtime) and a needle.</summary>
+        static void BuildRoulette(StudentFartController fart, Transform rightController)
+        {
+            var root = new GameObject("Cough Roulette");
+            root.transform.SetParent(rightController, false);
+            root.transform.localPosition = new Vector3(0f, 0.06f, -0.19f); // further up the forearm than the wrist card
+            root.transform.localRotation = Quaternion.Euler(-20f, 0f, 0f); // tipped a little towards your eyes
+
+            string matPath = $"{Gen}/M_Roulette.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null) { mat = new Material(Shader.Find("Universal Render Pipeline/Unlit")); AssetDatabase.CreateAsset(mat, matPath); }
+            mat.SetFloat("_AlphaClip", 1f);
+            mat.SetFloat("_Cutoff", 0.5f);
+            mat.EnableKeyword("_ALPHATEST_ON");
+            EditorUtility.SetDirty(mat);
+
+            var disk = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            disk.name = "Dial";
+            Object.DestroyImmediate(disk.GetComponent<Collider>());
+            disk.transform.SetParent(root.transform, false);
+            disk.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            disk.transform.localScale = Vector3.one * 0.12f;
+            var dr = disk.GetComponent<Renderer>();
+            dr.sharedMaterial = mat;
+            dr.shadowCastingMode = ShadowCastingMode.Off;
+
+            var needle = new GameObject("Needle").transform;
+            needle.SetParent(root.transform, false);
+            needle.localPosition = new Vector3(0f, 0.004f, 0f);
+            var stick = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            stick.name = "Stick";
+            Object.DestroyImmediate(stick.GetComponent<Collider>());
+            stick.transform.SetParent(needle, false);
+            stick.transform.localPosition = new Vector3(0f, 0f, 0.025f);
+            stick.transform.localScale = new Vector3(0.006f, 0.004f, 0.05f);
+            stick.GetComponent<Renderer>().sharedMaterial = Mat("Needle", new Color(0.12f, 0.12f, 0.15f));
+            var hub = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            hub.name = "Hub";
+            Object.DestroyImmediate(hub.GetComponent<Collider>());
+            hub.transform.SetParent(needle, false);
+            hub.transform.localScale = new Vector3(0.014f, 0.003f, 0.014f);
+            hub.GetComponent<Renderer>().sharedMaterial = Mat("Needle", new Color(0.12f, 0.12f, 0.15f));
+
+            fart.roulette = root;
+            fart.rouletteDisk = dr;
+            fart.needle = needle;
+            root.SetActive(false);
         }
 
         static HandButton MenuButton(Transform panel, float y, string label, string color, out TextMeshPro text, out SpriteRenderer background, float x = 0f, float width = 0.29f)
@@ -617,22 +668,28 @@ namespace GuessWhoFarted.EditorTools
             var scene = NewScene("Lobby");
             var env = new GameObject("Environment").transform;
             var look = new RoomLook { wall = "beige_wall_001", floor = "floor_tiles_06", ceiling = "ceiling_interior", floorRepeat = 1.5f, wallTint = new Color(0.95f, 0.92f, 1f) };
-            // A big lobby (16 x 14 m): the front half is for starting the game, the back half is a playground.
-            const float W = 16f, D = 14f, H = 4.5f;
+            // A much bigger lobby (26 x 22 m, 6 m high): the front third is for starting the game, the rest is a playground.
+            const float W = 26f, D = 22f, H = 6f;
             TexturedRoom(env, W, D, H, look, null);
 
-            Model("rugRound", env, new Vector3(0f, 0f, 1.2f), 0f, 3f, FitAxis.Width, false);
-            Model("loungeSofa", env, new Vector3(-W / 2f + 0.8f, 0f, 3.2f), 90f, 0.8f);
-            Model("loungeSofaLong", env, new Vector3(-W / 2f + 0.8f, 0f, 0.2f), 90f, 0.8f);
-            Model("pottedPlant", env, new Vector3(-W / 2f + 0.6f, 0f, D / 2f - 0.6f), 0f, 1.2f);
-            Model("pottedPlant", env, new Vector3(W / 2f - 0.6f, 0f, D / 2f - 0.6f), 0f, 1.2f);
-            Model("lampWall", env, new Vector3(-W / 2f + 0.08f, 2.6f, -2f), -90f, 0.35f, FitAxis.Height, false);
-            Model("lampWall", env, new Vector3(-W / 2f + 0.08f, 2.6f, 2f), -90f, 0.35f, FitAxis.Height, false);
-            Model("lampSquareCeiling", env, new Vector3(-3.5f, H - 0.3f, 2.5f), 0f, 0.3f, FitAxis.Height, false);
-            Model("lampSquareCeiling", env, new Vector3(3.5f, H - 0.3f, 2.5f), 0f, 0.3f, FitAxis.Height, false);
-            Model("lampSquareCeiling", env, new Vector3(-3.5f, H - 0.3f, -3.5f), 0f, 0.3f, FitAxis.Height, false);
-            Model("lampSquareCeiling", env, new Vector3(3.5f, H - 0.3f, -3.5f), 0f, 0.3f, FitAxis.Height, false);
-            Playground(env, W, D);
+            // Chill corner on the left: bean bags, cushions and a bookcase (Poly Pizza models).
+            Model("rugRound", env, new Vector3(-9f, 0f, 6.5f), 0f, 3.2f, FitAxis.Width, false);
+            V9Prop("beanbag", env, new Vector3(-10.6f, 0f, 7.6f), 140f, 1f, FitAxis.Width);
+            V9Prop("beanbag", env, new Vector3(-8.2f, 0f, 8.2f), 200f, 1f, FitAxis.Width);
+            V9Prop("beanbag", env, new Vector3(-10.2f, 0f, 5.0f), 80f, 1f, FitAxis.Width);
+            V9Prop("cushions", env, new Vector3(-7.8f, 0f, 5.2f), 30f, 1.3f, FitAxis.Longest, false);
+            V9Prop("bookcase_q", env, new Vector3(-W / 2f + 0.3f, 0f, 9.2f), 90f, 2.1f);
+            V9Prop("bookcase_q", env, new Vector3(-W / 2f + 0.3f, 0f, 3.6f), 90f, 2.1f);
+            Model("pottedPlant", env, new Vector3(-W / 2f + 0.6f, 0f, D / 2f - 0.6f), 0f, 1.3f);
+            Model("pottedPlant", env, new Vector3(W / 2f - 0.6f, 0f, D / 2f - 0.6f), 0f, 1.3f);
+            V9Prop("trash_q", env, new Vector3(W / 2f - 0.5f, 0f, 1.0f), 0f, 0.6f);
+            // Hanging lamps (Poly Haven "Modern Ceiling Lamp 01", CC0)
+            foreach (float lx in new[] { -8f, 0f, 8f })
+                foreach (float lz in new[] { 6f, -1f, -7f })
+                    PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 1.1f, lz), 0f, 1.1f, FitAxis.Height, false);
+            PlaygroundV9(env, W, D);
+            // The lobby camera on its tripod, looking at the start area, with a big TV on the left wall.
+            BuildLobbyCamera(env, new Vector3(-3.2f, 0f, 8.6f), 160f, new Vector3(-W / 2f + 0.06f, 2.4f, -0.5f), -90f);
 
             float wallZ = D / 2f - 0.06f;
             var title = Text("Title", env, new Vector3(0f, 2.8f, wallZ), "GUESS WHO FARTED", 6f, new Vector2(8f, 0.8f));
@@ -655,27 +712,28 @@ namespace GuessWhoFarted.EditorTools
                 ("", "Punish 5 innocents and you're fired"),
             });
 
-            var lastCard = Sign(env, "LastResultCard", new Vector3(-W / 2f + 0.06f, 2.1f, 1.7f), -90f);
+            var lastCard = Sign(env, "LastResultCard", new Vector3(-W / 2f + 0.06f, 2.1f, 6.4f), -90f);
             Panel(lastCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(4.2f, 1.4f), PanelSprite, PanelColor, 0.2f);
             var last = PanelText("LastResult", lastCard, Vector3.zero, "", 2f, new Vector2(4f, 1.2f));
 
             // Mirror on the right wall to see your own character, with the menu help next to it.
-            Mirror(env, new Vector3(W / 2f - 0.06f, 1.45f, 1.2f), -90f, 1.6f, 2.2f);
-            var menuCard = Sign(env, "MenuHelpCard", new Vector3(W / 2f - 0.06f, 1.6f, 3.4f), 90f);
+            Mirror(env, new Vector3(W / 2f - 0.06f, 1.45f, 5.6f), -90f, 1.6f, 2.2f);
+            var menuCard = Sign(env, "MenuHelpCard", new Vector3(W / 2f - 0.06f, 1.6f, 7.8f), 90f);
             Panel(menuCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(1.9f, 1.1f), PanelSprite, PanelColor, 0.15f);
             Icon(menuCard, "Y", new Vector3(0f, 0.25f, 0.01f), PromptSprite("quest_button_y"), 0.4f);
-            PanelText("MenuHelp", menuCard, new Vector3(0f, -0.2f, 0f), "Test menu\n<size=70%>fly, size, long arms, camera...</size>", 2f, new Vector2(1.8f, 0.6f));
+            PanelText("MenuHelp", menuCard, new Vector3(0f, -0.2f, 0f), "Test menu\n<size=70%>fly, size, long arms, 3rd person...</size>", 2f, new Vector2(1.8f, 0.6f));
 
             // Start button: a big green Kenney button lying on a side table.
-            var pedestal = Model("sideTable", env, new Vector3(0f, 0f, 1.6f), 0f, 0.85f);
+            const float startZ = 6.5f;
+            var pedestal = Model("sideTable", env, new Vector3(0f, 0f, startZ), 0f, 0.6f); // small, at gorilla height
             float top = pedestal != null ? WorldTop(pedestal) : 0.85f;
             var start = new GameObject("StartButton");
             start.transform.SetParent(env, false);
-            start.transform.position = new Vector3(0f, top + 0.03f, 1.6f);
+            start.transform.position = new Vector3(0f, top + 0.03f, startZ);
             start.transform.localScale = new Vector3(0.36f, 0.06f, 0.2f);
             var hb = PokeButton(start);
             hb.touchMargin = 0.05f;
-            var startVisual = Sign(env, "StartButtonVisual", new Vector3(0f, top + 0.006f, 1.6f), 0f);
+            var startVisual = Sign(env, "StartButtonVisual", new Vector3(0f, top + 0.006f, startZ), 0f);
             startVisual.localRotation = Quaternion.Euler(90f, 0f, 0f);
             Panel(startVisual, "Button", Vector3.zero, new Vector2(0.4f, 0.22f), ButtonSprite("green"), Color.white, 0.05f, 1);
             var startText = PanelText("Label", startVisual, new Vector3(0f, 0.008f, -0.004f), "START", 0.9f, new Vector2(0.38f, 0.2f));
@@ -684,11 +742,11 @@ namespace GuessWhoFarted.EditorTools
             var lobbyStart = start.AddComponent<LobbyStart>();
             lobbyStart.countdownText = countdown;
             lobbyStart.lastResultText = last;
-            var startLabel = Sign(env, "StartLabel", new Vector3(0f, top + 0.45f, 1.6f), 0f);
+            var startLabel = Sign(env, "StartLabel", new Vector3(0f, top + 0.45f, startZ), 0f);
             Panel(startLabel, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(0.9f, 0.2f), PanelSprite, PanelColor, 0.07f);
             PanelText("Label", startLabel, Vector3.zero, "Touch to start now", 0.9f, new Vector2(0.85f, 0.2f));
 
-            AddRig(rigPrefab, new Vector3(0f, 0.05f, -1.2f), 0f);
+            AddRig(rigPrefab, new Vector3(0f, 0.05f, 3.8f), 0f);
             EditorSceneManager.SaveScene(scene, ScenesDir + "/Lobby.unity");
         }
 
@@ -696,8 +754,8 @@ namespace GuessWhoFarted.EditorTools
         {
             var scene = NewScene("Classroom");
             var env = new GameObject("Environment").transform;
-            // Bigger classroom (17 x 14 m): 5 columns x 4 rows of desks.
-            const float W = 17f, D = 14f, H = 3.8f;
+            // Bigger classroom (18 x 15 m): 5 columns x 4 rows of desks, sized for gorillas.
+            const float W = 18f, D = 15f, H = 3.8f;
             const float F = D / 2f - 5.5f, L = W / 2f - 7f; // how much further the front wall and the side walls are than before
             var windowZs = new[] { -4.5f, -1.5f, 1.5f, 4.5f };
             var classLook = new RoomLook { wall = "plastered_wall_04", floor = "laminate_floor_02", ceiling = "ceiling_interior", wallTint = new Color(1f, 0.97f, 0.88f), floorRepeat = 2.2f };
@@ -737,9 +795,9 @@ namespace GuessWhoFarted.EditorTools
 
             // Teacher's desk with the computer (front-left). Kenney furniture faces -Z, so 180 turns it to the board side.
             var deskPos = new Vector3(-4.4f - L, 0f, 3.9f + F);
-            var desk = Model("desk", env, deskPos, 180f, 0.78f);
+            var desk = V9Prop("desk_q", env, deskPos, 0f, 0.72f); // "Desk" by Quaternius (CC0), drawers on the teacher's side
             float deskTop = desk != null ? WorldTop(desk) : 0.78f;
-            Model("chairDesk", env, new Vector3(-5.3f - L, 0f, 4.85f + F), 0f, 1f);
+            Model("chairDesk", env, new Vector3(-5.3f - L, 0f, 4.85f + F), 0f, 0.9f);
             PaperBinAt(env, new Vector3(-6.5f - L, 0f, 5.0f + F));
             PaperBinAt(env, new Vector3(W / 2f - 0.5f, 0f, -D / 2f + 0.5f));
             SchoolProp("calculator_google", env, new Vector3(deskPos.x + 0.45f, deskTop, deskPos.z - 0.2f), 190f, 0.12f);
@@ -768,27 +826,28 @@ namespace GuessWhoFarted.EditorTools
             foreach (float z in zs)
                 foreach (float x in xs)
                 {
-                    var table = Model("table", env, new Vector3(x, 0f, z), 0f, 1.0f, FitAxis.Width);
-                    Model("chair", env, new Vector3(x, 0f, z - 0.65f), 180f, 0.85f);
+                    // Poly Haven "School Desk 01" and "School Chair 01" (CC0), smaller than for people: gorilla size.
+                    var table = PHProp("SchoolDesk_01", env, new Vector3(x, 0f, z), 0f, 0.9f, FitAxis.Width);
+                    SetHeight(table, 0.62f);
+                    PHProp("SchoolChair_01", env, new Vector3(x, 0f, z - 0.6f), 0f, 0.72f);
                     // Pencil, eraser, notebook and a sheet of paper to crumple and throw
                     DeskSupplies(env, new Vector3(x, 0f, z), table != null ? WorldTop(table) : 0.72f, seats.Count);
                     seats.Add(new Vector3(x, 0f, z - 0.65f));
                 }
 
-            Model("bookcaseOpen", env, new Vector3(-5.6f - L, 0f, -D / 2f + 0.3f), 0f, 1.8f);
-            Prop("Books", env, new Vector3(-5.6f - L, 1.81f, -D / 2f + 0.32f), 180f, 0.5f, FitAxis.Width, false);
+            V9Prop("bookcase_q", env, new Vector3(-5.6f - L, 0f, -D / 2f + 0.3f), 0f, 1.8f);
             Model("plantSmall3", env, new Vector3(W / 2f - 0.2f, 1.0f, 0f), 0f, 0.35f, FitAxis.Height, false);
             Model("plantSmall2", env, new Vector3(W / 2f - 0.2f, 1.0f, -3f), 0f, 0.35f, FitAxis.Height, false);
             Model("lampWall", env, new Vector3(-W / 2f + 0.03f, 2.3f, 2.5f), 90f, 0.35f, FitAxis.Height, false);
             Model("lampWall", env, new Vector3(-W / 2f + 0.03f, 2.3f, -3.5f), 90f, 0.35f, FitAxis.Height, false);
-            Model("bookcaseClosedWide", env, new Vector3(-3.4f, 0f, -D / 2f + 0.3f), 0f, 1.6f);
-            Model("bookcaseClosedDoors", env, new Vector3(5.6f + L, 0f, -D / 2f + 0.3f), 0f, 1.8f);
+            PHProp("drawer_cabinet", env, new Vector3(-3.4f, 0f, -D / 2f + 0.3f), 0f, 1.5f);
+            V9Prop("bookcase_q", env, new Vector3(5.6f + L, 0f, -D / 2f + 0.3f), 0f, 1.8f);
             Model("pottedPlant", env, new Vector3(W / 2f - 0.6f, 0f, -D / 2f + 0.6f), 0f, 1.1f);
             Model("pottedPlant", env, new Vector3(-W / 2f + 0.6f, 0f, -D / 2f + 0.6f), 0f, 1.1f);
             Model("coatRackStanding", env, new Vector3(W / 2f - 0.7f, 0f, D / 2f - 0.6f), 0f, 1.8f);
             foreach (float lx in new[] { -4.5f, 0f, 4.5f })
                 foreach (float lz in new[] { -3f, 2.5f })
-                    Model("lampSquareCeiling", env, new Vector3(lx, H - 0.3f, lz), 0f, 0.3f, FitAxis.Height, false);
+                    PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 0.8f, lz), 0f, 0.8f, FitAxis.Height, false);
 
             // Hallway behind the back wall: where caught students wait a minute.
             var hallway = new GameObject("Hallway").transform;
@@ -1337,10 +1396,13 @@ namespace GuessWhoFarted.EditorTools
             model.transform.localScale = Vector3.one * s;
             lb = LocalBounds(holder.transform);
             model.transform.localPosition = new Vector3(-lb.center.x, -lb.center.y, -lb.min.z);
-            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            if (modelPath == RulerModel)
             {
-                r.shadowCastingMode = ShadowCastingMode.Off;
-                if (modelPath == RulerModel) r.sharedMaterial = Mat("Ruler", new Color(0.86f, 0.66f, 0.38f));
+                // This ruler model is wide for its length: make it a slimmer, ruler-like 4 cm.
+                model.transform.localScale = new Vector3(s, s, s * 0.45f);
+                lb = LocalBounds(holder.transform);
+                model.transform.localPosition += new Vector3(-lb.center.x, -lb.center.y, -lb.min.z);
             }
             return holder;
         }

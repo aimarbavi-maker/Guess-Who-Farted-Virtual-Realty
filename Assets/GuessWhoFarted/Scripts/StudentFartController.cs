@@ -7,6 +7,10 @@ namespace GuessWhoFarted
     /// <summary>
     /// Student player: right trigger farts (+3% gas, 12 s cooldown).
     /// Covering the mouth with either hand within 1.5 s turns it into a cough the teacher barely notices.
+    /// A (right controller): a roulette shows up on your right arm with a spinning needle. Press A
+    /// again to stop it: on the red spot the fart comes out together with a cough and is hard to tell
+    /// apart; anywhere else it is heard clearly.
+    /// B (right controller): a fake cough, no fart, to confuse the teacher.
     /// Active only when the player's role is Student, and not while sent out of class.
     /// </summary>
     public class StudentFartController : MonoBehaviour
@@ -17,6 +21,20 @@ namespace GuessWhoFarted
         public Transform leftHand;
         public Transform rightHand;
         public StudentIdentity identity;
+
+        [Header("Cough roulette (A) and fake cough (B)")]
+        public InputActionProperty coverAction;
+        public InputActionProperty coughAction;
+        public GameObject roulette;
+        public Renderer rouletteDisk;
+        public Transform needle;
+        [Tooltip("Turns per second of the needle.")]
+        public float needleSpeed = 1.3f;
+        [Tooltip("Size of the red spot, in degrees.")]
+        public float redSpot = 34f;
+        public float rouletteTimeout = 3f;
+        public float fakeCoughCooldown = 3f;
+        public float suspicionIfFakeCough = 1.5f;
 
         [Header("Balance")]
         public float methanePerFart = 4f;
@@ -31,15 +49,108 @@ namespace GuessWhoFarted
         public float CooldownLeft => Mathf.Max(0f, lastFartTime + cooldown - Time.time);
         public bool Ready => CooldownLeft <= 0f;
 
-        void OnEnable() => fartAction.action?.Enable();
-        void OnDisable() => fartAction.action?.Disable();
+        bool spinning;
+        float needleAngle, redStart, spinEnd, nextFakeCough;
+        Texture2D diskTexture;
+
+        void OnEnable() { fartAction.action?.Enable(); coverAction.action?.Enable(); coughAction.action?.Enable(); }
+        void OnDisable() { fartAction.action?.Disable(); coverAction.action?.Disable(); coughAction.action?.Disable(); StopRoulette(); }
 
         void Update()
         {
             var gm = GameManager.Instance;
-            if (gm == null || gm.Result != MatchResult.None) return;
-            if (identity != null && identity.IsOut) return;
-            if (fartAction.action != null && fartAction.action.WasPressedThisFrame() && Ready) StartCoroutine(Fart(gm));
+            bool canPlay = gm != null && gm.Result == MatchResult.None && (identity == null || !identity.IsOut);
+            if (!canPlay) { StopRoulette(); return; }
+
+            if (fartAction.action != null && fartAction.action.WasPressedThisFrame() && Ready && !spinning) StartCoroutine(Fart(gm));
+
+            bool aPressed = coverAction.action != null && coverAction.action.WasPressedThisFrame();
+            if (spinning)
+            {
+                needleAngle = Mathf.Repeat(needleAngle + needleSpeed * 360f * Time.deltaTime, 360f);
+                if (needle != null) needle.localRotation = Quaternion.Euler(0f, needleAngle, 0f);
+                if (aPressed) CoveredFart(gm, OnRed());
+                else if (Time.time > spinEnd) CoveredFart(gm, false); // took too long: it slips out
+            }
+            else if (aPressed && Ready) StartRoulette();
+
+            if (coughAction.action != null && coughAction.action.WasPressedThisFrame() && Time.time >= nextFakeCough) FakeCough();
+        }
+
+        void StartRoulette()
+        {
+            if (roulette == null) return;
+            spinning = true;
+            spinEnd = Time.time + rouletteTimeout;
+            needleAngle = Random.Range(0f, 360f);
+            // The red spot is never right next to where the needle starts.
+            redStart = Mathf.Repeat(needleAngle + Random.Range(90f, 270f), 360f);
+            DrawDisk();
+            roulette.SetActive(true);
+        }
+
+        void StopRoulette()
+        {
+            spinning = false;
+            if (roulette != null) roulette.SetActive(false);
+        }
+
+        bool OnRed() => Mathf.Repeat(needleAngle - redStart, 360f) <= redSpot;
+
+        void CoveredFart(GameManager gm, bool covered)
+        {
+            StopRoulette();
+            lastFartTime = Time.time;
+            if (identity != null) identity.RegisterFart();
+            gm.AddMethane(methanePerFart);
+            Vector3 seat = head.position + Vector3.down * 0.9f;
+            if (gasCloudPrefab != null) Instantiate(gasCloudPrefab, seat, Quaternion.identity);
+            BotStudent.NoteFart(seat);
+            if (covered)
+            {
+                // Both at once: the cough on top, the fart underneath. Hard to tell which one you heard.
+                Sfx.PlayAt(Sfx.Cough, head.position, 1f);
+                Sfx.PlayAt(Sfx.Fart, seat, 0.45f, 0.12f, 8f);
+            }
+            else Sfx.PlayAt(Sfx.Fart, seat, 1f, 0.12f, 20f);
+            if (TeacherAI.Instance != null)
+                TeacherAI.Instance.HearNoise(seat, covered ? suspicionIfCoughed : suspicionIfHeard, identity);
+        }
+
+        void FakeCough()
+        {
+            nextFakeCough = Time.time + fakeCoughCooldown;
+            Sfx.PlayAt(Sfx.Cough, head.position, 1f);
+            if (TeacherAI.Instance != null) TeacherAI.Instance.HearNoise(head.position, suspicionIfFakeCough, identity);
+        }
+
+        /// <summary>White dial with a red spot where the needle has to stop.</summary>
+        void DrawDisk()
+        {
+            if (rouletteDisk == null) return;
+            const int N = 128;
+            if (diskTexture == null)
+            {
+                diskTexture = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                rouletteDisk.material.mainTexture = diskTexture;
+            }
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    // Same angle convention as the needle (turning around local Y, 0 = forward/up on the dial).
+                    float a = Mathf.Repeat(Mathf.Atan2(dx, dy) * Mathf.Rad2Deg, 360f);
+                    Color32 c;
+                    if (r > 1f) c = new Color32(0, 0, 0, 0);
+                    else if (r > 0.9f) c = new Color32(40, 40, 50, 255);
+                    else if (r > 0.35f && Mathf.Repeat(a - redStart, 360f) <= redSpot) c = new Color32(230, 40, 40, 255);
+                    else c = (int)(a / 30f) % 2 == 0 ? new Color32(245, 245, 240, 255) : new Color32(220, 225, 235, 255);
+                    px[y * N + x] = c;
+                }
+            diskTexture.SetPixels32(px);
+            diskTexture.Apply();
         }
 
         IEnumerator Fart(GameManager gm)

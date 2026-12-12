@@ -19,12 +19,10 @@ namespace GuessWhoFarted
         public static bool LongArms;
         /// <summary>Test menu: player size (0.5, 1 or 1.5).</summary>
         public static float Size = 1f;
-        /// <summary>Test menu: the hand camera is out.</summary>
-        public static bool CameraOn;
-        /// <summary>Test menu: the hand camera flies behind you (third person) instead of staying where you leave it.</summary>
-        public static bool CameraThirdPerson;
-        /// <summary>Test menu: the hand camera's field of view, in degrees.</summary>
-        public static float CameraFov = 70f;
+        /// <summary>Test menu: see yourself from behind (third person).</summary>
+        public static bool ThirdPerson;
+        /// <summary>Test menu: how far behind you the third person view is, in metres.</summary>
+        public static float ThirdPersonDistance = 1.8f;
 
         /// <summary>Text of the last match result, shown in the lobby.</summary>
         public static string LastResult = "";

@@ -66,7 +66,7 @@ namespace GuessWhoFarted
 
         static readonly float[] Speeds = { 1f, 1.25f, 1.5f, 2f };
         static readonly float[] Sizes = { 1f, 1.5f, 0.5f };
-        static readonly float[] Fovs = { 70f, 90f, 110f, 50f };
+        static readonly float[] Distances = { 1.8f, 2.8f, 1.1f };
         int page;
 
         void Awake()
@@ -80,12 +80,13 @@ namespace GuessWhoFarted
             lobbyButton.onPressed.AddListener(() => Session.LoadScene(Session.LobbyScene));
             if (longArmsButton != null) longArmsButton.onPressed.AddListener(() => { Session.LongArms = !Session.LongArms; Refresh(); });
             if (sizeButton != null) sizeButton.onPressed.AddListener(NextSize);
-            if (cameraButton != null) cameraButton.onPressed.AddListener(() => { Session.CameraOn = !Session.CameraOn; Refresh(); });
-            if (cameraModeButton != null) cameraModeButton.onPressed.AddListener(() => { Session.CameraOn = true; Session.CameraThirdPerson = !Session.CameraThirdPerson; Refresh(); });
-            if (fovButton != null) fovButton.onPressed.AddListener(() =>
+            // "camera" buttons: your own view in third person, and how far back it is.
+            if (cameraButton != null) cameraButton.onPressed.AddListener(() => { Session.ThirdPerson = !Session.ThirdPerson; Refresh(); });
+            if (cameraModeButton != null) cameraModeButton.onPressed.AddListener(() =>
             {
-                int i = System.Array.IndexOf(Fovs, Session.CameraFov);
-                Session.CameraFov = Fovs[(i + 1) % Fovs.Length];
+                int i = System.Array.IndexOf(Distances, Session.ThirdPersonDistance);
+                Session.ThirdPersonDistance = Distances[(i + 1) % Distances.Length];
+                Session.ThirdPerson = true;
                 Refresh();
             });
             if (prevPageButton != null) prevPageButton.onPressed.AddListener(() => ShowPage(page - 1));
@@ -174,10 +175,11 @@ namespace GuessWhoFarted
             jumpLabel.text = "Super jump: " + (Session.SuperJump ? "ON" : "OFF");
             if (longArmsLabel != null) longArmsLabel.text = "Long arms: " + (Session.LongArms ? "ON" : "OFF");
             if (longArmsBackground != null) longArmsBackground.sprite = Session.LongArms ? onSprite : offSprite;
-            if (cameraLabel != null) cameraLabel.text = "Camera: " + (Session.CameraOn ? "ON" : "OFF");
-            if (cameraBackground != null) cameraBackground.sprite = Session.CameraOn ? onSprite : offSprite;
-            if (cameraModeLabel != null) cameraModeLabel.text = "Camera: " + (Session.CameraThirdPerson ? "3rd person" : "in hand");
-            if (fovLabel != null) fovLabel.text = "Camera FOV: " + Session.CameraFov.ToString("0");
+            if (cameraLabel != null) cameraLabel.text = "3rd person: " + (Session.ThirdPerson ? "ON" : "OFF");
+            if (cameraBackground != null) cameraBackground.sprite = Session.ThirdPerson ? onSprite : offSprite;
+            string[] far = { "near", "middle", "far" };
+            int d = Session.ThirdPersonDistance < 1.5f ? 0 : Session.ThirdPersonDistance < 2.5f ? 1 : 2;
+            if (cameraModeLabel != null) cameraModeLabel.text = "3rd person distance: " + far[d];
             if (sizeLabel != null) sizeLabel.text = "Size: x" + Session.Size.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
             if (flyBackground != null) flyBackground.sprite = Session.Fly ? onSprite : offSprite;
             if (jumpBackground != null) jumpBackground.sprite = Session.SuperJump ? onSprite : offSprite;

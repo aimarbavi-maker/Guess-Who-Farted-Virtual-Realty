@@ -4,3 +4,6 @@ Textures from Poly Haven (https://polyhaven.com), CC0 (public domain), 1k JPG, d
 - ceiling_interior: ceilings              https://polyhaven.com/a/ceiling_interior
 - floor_tiles_06: hallway and lobby floor https://polyhaven.com/a/floor_tiles_06
 - beige_wall_001: lobby and hallway walls https://polyhaven.com/a/beige_wall_001
+
+Models added in v9 (polyhaven.com, CC0), converted glTF -> FBX in Blender, textures in Models/Textures:
+- SchoolChair_01, SchoolDesk_01, drawer_cabinet, modern_ceiling_lamp_01 (1k colour + normal maps).
