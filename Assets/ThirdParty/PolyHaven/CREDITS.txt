@@ -1,0 +1,6 @@
+Textures from Poly Haven (https://polyhaven.com), CC0 (public domain), 1k JPG, diffuse + OpenGL normal map.
+- laminate_floor_02: classroom floor      https://polyhaven.com/a/laminate_floor_02
+- plastered_wall_04: classroom walls      https://polyhaven.com/a/plastered_wall_04
+- ceiling_interior: ceilings              https://polyhaven.com/a/ceiling_interior
+- floor_tiles_06: hallway and lobby floor https://polyhaven.com/a/floor_tiles_06
+- beige_wall_001: lobby and hallway walls https://polyhaven.com/a/beige_wall_001

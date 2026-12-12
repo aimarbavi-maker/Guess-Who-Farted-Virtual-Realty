@@ -1,0 +1,22 @@
+Sounds downloaded from the internet, trimmed into short clips (no other changes).
+
+Farts
+- fart_01.wav: "Fart (avk).wav" by Kotavusik, CC0.
+  https://commons.wikimedia.org/wiki/File:Fart_(avk).wav
+- fart_02.wav: "Wet fart tummy rumbles.ogg" by natalie, public domain.
+  https://commons.wikimedia.org/wiki/File:Wet_fart_tummy_rumbles.ogg
+- fart_03.wav to fart_07.wav: "Gastric Distress" by LFA, CC0.
+  https://opengameart.org/content/gastric-distress
+- fart_08.wav to fart_14.wav: "425594 ylearkisto farts-pieruja.wav" (Yle archive), uploaded by Zache,
+  CC BY 3.0 (credit required). https://commons.wikimedia.org/wiki/File:425594_ylearkisto_farts-pieruja.wav
+
+Coughs
+- cough_01.wav, cough_03.wav: "Old Man Cough" by AntumDeluge, CC0. https://opengameart.org/content/old-man-cough
+- cough_02.wav: "Sick Noises" by frosty ham, CC0. https://opengameart.org/content/sick-noises
+
+Effects
+- spray.wav: "Deodorant spray short.ogg" by ezwa, public domain.
+  https://commons.wikimedia.org/wiki/File:Deodorant_spray_short.ogg
+- ruler_02..05.wav: "Thwack Sounds" by AntumDeluge, CC0. https://opengameart.org/content/thwack-sounds
+- click.ogg, correct.ogg, wrong.ogg: Kenney "Interface Sounds", CC0. https://kenney.nl/assets/interface-sounds
+- bell.ogg, window.ogg, desk_slap.ogg: Kenney "Impact Sounds", CC0. https://kenney.nl/assets/impact-sounds

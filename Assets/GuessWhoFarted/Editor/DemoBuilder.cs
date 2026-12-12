@@ -1,0 +1,1486 @@
+using System.Collections.Generic;
+using System.IO;
+using TMPro;
+using Unity.AI.Navigation;
+using Unity.XR.CoreUtils;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.XR;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using UnityEngine.TextCore.LowLevel;
+
+namespace GuessWhoFarted.EditorTools
+{
+    /// <summary>
+    /// Builds the demo content: materials, font, the player rig and gas cloud prefabs, and the Lobby and Classroom scenes.
+    /// Menu: Guess Who Farted > Rebuild Demo. Running it again regenerates everything under Assets/GuessWhoFarted/Generated.
+    /// </summary>
+    public static partial class DemoBuilder
+    {
+        const string Root = "Assets/GuessWhoFarted";
+        const string Gen = Root + "/Generated";
+        const string ScenesDir = Root + "/Scenes";
+        const string Kenney = "Assets/ThirdParty/Kenney/FurnitureKit/Models/";
+        const string BackpackModel = "Assets/ThirdParty/Quaternius/Backpack/BackpackA.fbx";
+        const string RulerModel = "Assets/ThirdParty/PolyPizza/Ruler.fbx";
+        const string FolderModel = "Assets/ThirdParty/PolyPizza/Folder.fbx";
+        const string FontFile = "Assets/ThirdParty/Fonts/LilitaOne/LilitaOne-Regular.ttf";
+        const int PlayerLayer = 8;
+        const int NpcLayer = 9;
+        const int GrabLayer = 10;
+
+        // Backpack model yaw so its straps face the character's back (checked with a render).
+        public static float BackpackYaw = 90f;
+
+        static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
+        static readonly Dictionary<string, Mesh> StrippedMeshes = new Dictionary<string, Mesh>();
+        static TMP_FontAsset font;
+
+        [MenuItem("Guess Who Farted/Rebuild Demo")]
+        public static void BuildAll()
+        {
+            EnsureLayers();
+            Directory.CreateDirectory(Gen);
+            Directory.CreateDirectory(Gen + "/Meshes");
+            Directory.CreateDirectory(ScenesDir);
+            Mats.Clear();
+            StrippedMeshes.Clear();
+            font = null;
+
+            ConfigureCharacterImports();
+            Sprites.Clear();
+            spriteMaterial = null;
+            BuildSoundBank();
+            ConfigureGorillaImport();
+            var cloud = BuildGasCloudPrefab();
+            var rig = BuildPlayerRigPrefab(cloud);
+            BuildLobby(rig);
+            BuildClassroom(rig, cloud);
+
+            EditorBuildSettings.scenes = new[]
+            {
+                new EditorBuildSettingsScene(ScenesDir + "/Lobby.unity", true),
+                new EditorBuildSettingsScene(ScenesDir + "/Classroom.unity", true),
+            };
+            EnableFoveation();
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.OpenScene(ScenesDir + "/Lobby.unity");
+            Debug.Log("Guess Who Farted demo rebuilt.");
+        }
+
+        // ---------- project setup ----------
+
+        static void EnsureLayers()
+        {
+            var tagManager = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            var layers = tagManager.FindProperty("layers");
+            layers.GetArrayElementAtIndex(PlayerLayer).stringValue = "Player";
+            layers.GetArrayElementAtIndex(NpcLayer).stringValue = "NPC";
+            layers.GetArrayElementAtIndex(GrabLayer).stringValue = "Grabbable";
+            layers.GetArrayElementAtIndex(PlayerHeadLayer).stringValue = "PlayerHead";
+            tagManager.ApplyModifiedProperties();
+            Physics.IgnoreLayerCollision(PlayerLayer, NpcLayer, true);
+            Physics.IgnoreLayerCollision(GrabLayer, PlayerLayer, true);
+            Physics.IgnoreLayerCollision(GrabLayer, NpcLayer, true);
+        }
+
+        static void EnableFoveation()
+        {
+            var settings = UnityEngine.XR.OpenXR.OpenXRSettings.GetSettingsForBuildTargetGroup(BuildTargetGroup.Android);
+            var feature = settings != null ? settings.GetFeature<UnityEngine.XR.OpenXR.Features.FoveatedRenderingFeature>() : null;
+            if (feature != null && !feature.enabled)
+            {
+                feature.enabled = true;
+                EditorUtility.SetDirty(feature);
+            }
+        }
+
+        // ---------- font ----------
+
+        const string FontCharacters =
+            " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" +
+            "¡¿áéíóúÁÉÍÓÚñÑüÜçÇºª·…—–«»€";
+
+        /// <summary>Lilita One (SIL OFL) as a static TextMeshPro SDF font with the Spanish characters baked in.</summary>
+        static TMP_FontAsset Font()
+        {
+            if (font != null) return font;
+            string path = $"{Gen}/LilitaOne SDF.asset";
+            font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+            if (font != null)
+            {
+                // Mobile SDF shader: the lighter TextMesh Pro shader made for phones and standalone headsets.
+                var mobile = Shader.Find("TextMeshPro/Mobile/Distance Field");
+                if (mobile != null && font.material.shader != mobile) { font.material.shader = mobile; EditorUtility.SetDirty(font.material); AssetDatabase.SaveAssets(); }
+                return font;
+            }
+
+            var source = AssetDatabase.LoadAssetAtPath<UnityEngine.Font>(FontFile);
+            font = TMP_FontAsset.CreateFontAsset(source, 72, 7, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
+            font.name = "LilitaOne SDF";
+            font.TryAddCharacters(FontCharacters, out string missing);
+            if (!string.IsNullOrEmpty(missing)) Debug.LogWarning("Font is missing: " + missing);
+            AssetDatabase.CreateAsset(font, path);
+            font.atlasTextures[0].name = "LilitaOne SDF Atlas";
+            AssetDatabase.AddObjectToAsset(font.atlasTextures[0], font);
+            font.material.name = "LilitaOne SDF Material";
+            AssetDatabase.AddObjectToAsset(font.material, font);
+            font.atlasPopulationMode = AtlasPopulationMode.Static;
+            EditorUtility.SetDirty(font);
+            AssetDatabase.SaveAssets();
+            return font;
+        }
+
+        // ---------- materials ----------
+
+        static Material Mat(string name, Color color, bool transparent = false, float smoothness = 0.2f, bool emissive = false)
+        {
+            if (Mats.TryGetValue(name, out var cached)) return cached;
+            string path = $"{Gen}/M_{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Simple Lit"));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = Shader.Find("Universal Render Pipeline/Simple Lit");
+            mat.SetColor("_BaseColor", color);
+            mat.SetFloat("_Smoothness", smoothness);
+            if (transparent) MakeTransparent(mat);
+            if (emissive)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", color);
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
+            EditorUtility.SetDirty(mat);
+            Mats[name] = mat;
+            return mat;
+        }
+
+        static void MakeTransparent(Material mat)
+        {
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+        }
+
+        static Material GasMaterial()
+        {
+            string path = $"{Gen}/M_Gas.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            // Soft noisy puff made for this game (Textures/smoke_puff.png).
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/GuessWhoFarted/Textures/smoke_puff.png");
+            if (tex == null) tex = AssetDatabase.GetBuiltinExtraResource<Texture2D>("Default-Particle.psd");
+            mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", new Color(0.62f, 0.8f, 0.22f, 0.8f));
+            MakeTransparent(mat);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        // ---------- prefabs ----------
+
+        static GasCloud BuildGasCloudPrefab()
+        {
+            var go = new GameObject("GasCloud");
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            // A big puff at once, then a lingering cloud that slowly rises and spreads.
+            main.duration = 30f;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(6f, 9f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.03f, 0.15f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.7f, 1.4f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.gravityModifier = -0.004f;
+            main.maxParticles = 70;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var emission = ps.emission;
+            emission.rateOverTime = 5f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 22) });
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.5f;
+            var rot = ps.rotationOverLifetime;
+            rot.enabled = true;
+            rot.z = new ParticleSystem.MinMaxCurve(-0.3f, 0.3f);
+            var noise = ps.noise;
+            noise.enabled = true;
+            noise.strength = 0.15f;
+            noise.frequency = 0.4f;
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.1f), new GradientAlphaKey(0.8f, 0.7f), new GradientAlphaKey(0f, 1f) });
+            col.color = gradient;
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.5f, 1f, 1.8f));
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = GasMaterial();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            go.AddComponent<GasCloud>();
+
+            var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{Gen}/GasCloud.prefab");
+            Object.DestroyImmediate(go);
+            return prefab.GetComponent<GasCloud>();
+        }
+
+        static InputActionProperty Action(string name, InputActionType type, string binding)
+        {
+            var action = new InputAction(name, type, binding);
+            return new InputActionProperty(action);
+        }
+
+        static TrackedPoseDriver AddPoseDriver(GameObject go, string device)
+        {
+            var tpd = go.AddComponent<TrackedPoseDriver>();
+            tpd.trackingType = TrackedPoseDriver.TrackingType.RotationAndPosition;
+            tpd.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+            bool hmd = device == "HMD";
+            tpd.positionInput = Action(go.name + " Position", InputActionType.Value,
+                hmd ? "<XRHMD>/centerEyePosition" : $"<XRController>{{{device}}}/devicePosition");
+            tpd.rotationInput = Action(go.name + " Rotation", InputActionType.Value,
+                hmd ? "<XRHMD>/centerEyeRotation" : $"<XRController>{{{device}}}/deviceRotation");
+            tpd.trackingStateInput = Action(go.name + " Tracking State", InputActionType.Value,
+                hmd ? "<XRHMD>/trackingState" : $"<XRController>{{{device}}}/trackingState");
+            return tpd;
+        }
+
+        static GameObject BuildPlayerRigPrefab(GasCloud cloud)
+        {
+            // Hierarchy and tuned values follow the "Gorilla Rig" example prefab from Another-Axiom/GorillaLocomotion.
+            var rig = new GameObject("PlayerRig");
+            var cameraOffset = new GameObject("Camera Offset");
+            cameraOffset.transform.SetParent(rig.transform, false);
+
+            var camGo = new GameObject("Main Camera") { tag = "MainCamera", layer = PlayerLayer };
+            camGo.transform.SetParent(cameraOffset.transform, false);
+            var cam = camGo.AddComponent<Camera>();
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 60f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.55f, 0.75f, 0.95f);
+            cam.cullingMask = ~(1 << PlayerHeadLayer); // your own head is only seen in mirrors
+            camGo.AddComponent<AudioListener>();
+            AddPoseDriver(camGo, "HMD");
+            var head = camGo.AddComponent<SphereCollider>();
+            head.radius = 0.15f;
+
+            var bodyGo = new GameObject("Body") { layer = PlayerLayer };
+            bodyGo.transform.SetParent(camGo.transform, false);
+            bodyGo.transform.localPosition = new Vector3(0f, -0.24f, -0.06f);
+            var body = bodyGo.AddComponent<CapsuleCollider>();
+            body.radius = 0.15f;
+            body.height = 0.5f;
+
+            var left = new GameObject("LeftHand Controller");
+            left.transform.SetParent(cameraOffset.transform, false);
+            AddPoseDriver(left, "LeftHand");
+            var right = new GameObject("RightHand Controller");
+            right.transform.SetParent(cameraOffset.transform, false);
+            AddPoseDriver(right, "RightHand");
+
+            var leftFollower = HandModel("LeftHandFollower", rig.transform, "LeftHand", left.transform);
+            var rightFollower = HandModel("RightHandFollower", rig.transform, "RightHand", right.transform);
+
+            var origin = rig.AddComponent<XROrigin>();
+            origin.Origin = rig;
+            origin.CameraFloorOffsetObject = cameraOffset;
+            origin.Camera = cam;
+            origin.RequestedTrackingOriginMode = XROrigin.TrackingOriginMode.Floor;
+
+            var rb = rig.AddComponent<Rigidbody>();
+            rb.mass = 1f;
+            rb.linearDamping = 0f;
+            rb.useGravity = true;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.constraints = RigidbodyConstraints.FreezeRotation;
+
+            var player = rig.AddComponent<GorillaLocomotion.Player>();
+            player.headCollider = head;
+            player.bodyCollider = body;
+            player.leftHandFollower = leftFollower;
+            player.rightHandFollower = rightFollower;
+            player.leftHandTransform = left.transform;
+            player.rightHandTransform = right.transform;
+            // Livelier than the original values (esti: "slow, stuck to the floor like gum"):
+            // jumps start sooner, go further and higher, and the hands let go of surfaces more easily.
+            player.velocityHistorySize = 6;
+            player.maxArmLength = 1.5f;
+            player.unStickDistance = 1f;
+            player.velocityLimit = 0.3f;
+            player.maxJumpSpeed = 8.5f;
+            player.jumpMultiplier = 1.45f;
+            player.minimumRaycastDistance = 0.05f;
+            player.defaultSlideFactor = 0.06f;
+            player.defaultPrecision = 0.995f;
+            player.locomotionEnabledLayers = 1 << 0; // Default layer only
+
+            var identity = rig.AddComponent<StudentIdentity>();
+            identity.displayName = "You";
+            identity.isPlayer = true;
+            identity.head = camGo.transform;
+
+            var fart = rig.AddComponent<StudentFartController>();
+            fart.fartAction = Action("Fart", InputActionType.Button, "<XRController>{RightHand}/{TriggerButton}");
+            fart.gasCloudPrefab = cloud;
+            fart.head = camGo.transform;
+            fart.leftHand = left.transform;
+            fart.rightHand = right.transform;
+            fart.identity = identity;
+
+            // Teacher tool: a ruler on the belt (set up as a grabbable after the collider cleanup below).
+            var ruler = AlongZ(RulerModel, rig.transform, "Ruler", 0.45f, Vector3.zero, Quaternion.identity, Quaternion.Euler(0f, -90f, 0f));
+            ruler.SetActive(false);
+            var teacher = rig.AddComponent<TeacherPlayerController>();
+            teacher.ruler = ruler.transform;
+            teacher.rulerLength = 0.45f;
+            teacher.npcLayers = 1 << NpcLayer;
+
+
+            rig.AddComponent<HandSlapNoise>();
+            rig.AddComponent<XRPerformance>();
+
+            // Own legless body (Gorilla Tag style): student with backpack, or teacher.
+            // Own body: esti's gorilla model (own textures) with IK arms and moving fingers.
+            var studentBody = EstiGorillaBodyFor(rig.transform, camGo.transform, "StudentBody", leftFollower, rightFollower, false);
+            var teacherBody = EstiGorillaBodyFor(rig.transform, camGo.transform, "TeacherBody", leftFollower, rightFollower, true);
+            // The character's own arms and hands replace the floating hand models.
+            foreach (var follower in new[] { leftFollower, rightFollower })
+                foreach (var r in follower.GetComponentsInChildren<Renderer>(true))
+                    if (r.transform.IsChildOf(follower.Find("HandModel"))) r.enabled = false;
+
+            var rigGlue = rig.AddComponent<PlayerRig>();
+            rigGlue.studentController = fart;
+            rigGlue.teacherController = teacher;
+            rigGlue.identity = identity;
+            rigGlue.studentBody = studentBody;
+            rigGlue.teacherBody = teacherBody;
+            rigGlue.rightHand = right.transform;
+            rigGlue.flyAction = Action("Fly", InputActionType.Button, "<XRController>{RightHand}/{GripButton}");
+
+            // Left wrist panel
+            var wrist = new GameObject("WristPanel");
+            wrist.transform.SetParent(left.transform, false);
+            wrist.transform.localPosition = new Vector3(0f, 0.06f, -0.06f);
+            wrist.AddComponent<FaceHead>();
+            Panel(wrist.transform, "Backing", new Vector3(0f, 0f, 0.002f), new Vector2(0.15f, 0.15f), PanelSprite, PanelColor, 0.018f);
+            var wristText = Text("WristText", wrist.transform, Vector3.zero, "", 0.11f, new Vector2(0.13f, 0.13f));
+            var display = wrist.AddComponent<WristDisplay>();
+            display.text = wristText;
+            display.fartController = fart;
+            display.identity = identity;
+
+            BuildModMenu(left.transform);
+
+            SetLayerRecursive(ruler, PlayerLayer);
+            // Only the head and body may collide: the hands would otherwise climb on the wrist panel and menu.
+            foreach (var c in rig.GetComponentsInChildren<Collider>(true))
+                if (c != head && c != body && c.gameObject.layer != UiLayer) Object.DestroyImmediate(c); // button trigger boxes stay
+            // Grip-to-grab with XR Interaction Toolkit (added after the cleanup above: it needs its trigger sphere).
+            HandGrabInteractor(leftFollower, true);
+            HandGrabInteractor(rightFollower, false);
+            RulerOnBelt(ruler, teacherBody);
+            BuildHandCamera(rig.transform, camGo.transform);
+            var prefab = PrefabUtility.SaveAsPrefabAsset(rig, $"{Gen}/PlayerRig.prefab");
+            Object.DestroyImmediate(rig);
+            return prefab;
+        }
+
+        static GameObject AvatarBodyFor(Transform rig, Transform head, string name, string model, float height, bool backpack, Transform leftHand, Transform rightHand)
+        {
+            var go = Character(name, model, height, null, new CharacterStyle { armless = false, backpack = backpack, collider = false });
+            go.transform.SetParent(rig, false);
+            var instance = go.transform.Find("Model");
+            float eyes = HeadCenterHeight(instance.gameObject, go.transform);
+            var follow = go.AddComponent<AvatarBody>();
+            follow.head = head;
+            follow.eyeHeight = eyes;
+            // Arms reach for the controllers, Gorilla Tag style.
+            var arms = go.AddComponent<AvatarArms>();
+            arms.leftArm = FindDeep(go.transform, "arm-left");
+            arms.rightArm = FindDeep(go.transform, "arm-right");
+            arms.leftTarget = leftHand;
+            arms.rightTarget = rightHand;
+            foreach (var smr in go.GetComponentsInChildren<SkinnedMeshRenderer>()) smr.updateWhenOffscreen = true; // stretched arms
+            SetLayerRecursive(go, PlayerLayer);
+            // Your own head is drawn only in mirrors (the main camera skips this layer).
+            foreach (var smr in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+                if (smr.name.StartsWith("head")) smr.gameObject.layer = PlayerHeadLayer;
+            return go;
+        }
+
+        static Transform HandModel(string name, Transform parent, string model, Transform controller)
+        {
+            // Hand mesh from Unity's XR Hands package sample (already in the project).
+            var follower = new GameObject(name) { layer = PlayerLayer };
+            follower.transform.SetParent(parent, false);
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Samples/XR Hands/1.9.0/HandVisualizer/Models/" + model + ".fbx");
+            var hand = (GameObject)PrefabUtility.InstantiatePrefab(asset, follower.transform);
+            hand.name = "HandModel";
+            foreach (var r in hand.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterial = Mat("Hand", new Color(0.95f, 0.78f, 0.62f));
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            SetLayerRecursive(follower, PlayerLayer);
+            follower.AddComponent<HandVisualFollow>().controller = controller;
+            return follower.transform;
+        }
+
+        static void BuildModMenu(Transform leftHand)
+        {
+            var menuRoot = new GameObject("ModMenu");
+            menuRoot.transform.SetParent(leftHand, false);
+            var panel = new GameObject("Panel");
+            panel.transform.SetParent(menuRoot.transform, false);
+            // Well above the hand, so the gorilla's hand and arm don't cover it.
+            panel.transform.localPosition = new Vector3(0f, 0.3f, 0.08f);
+            panel.AddComponent<FaceHead>();
+
+            // See-through rounded panel with a header (Kenney UI Pack)
+            Panel(panel.transform, "Backing", new Vector3(0f, -0.035f, 0.01f), new Vector2(0.34f, 0.56f), PanelSprite, PanelColor, 0.03f);
+            Panel(panel.transform, "Header", new Vector3(0f, 0.19f, 0.008f), new Vector2(0.32f, 0.055f), ButtonSprite("yellow"), Color.white, 0.02f, 1);
+            Icon(panel.transform, "Y Icon", new Vector3(-0.13f, 0.193f, 0.002f), PromptSprite("quest_button_y"), 0.04f);
+            var title = PanelText("Title", panel.transform, new Vector3(0.015f, 0.192f, 0f), "TEST MENU", 0.17f, new Vector2(0.24f, 0.045f));
+            title.color = new Color(0.25f, 0.18f, 0.05f);
+            var hint = PanelText("Hint", panel.transform, new Vector3(0f, -0.29f, 0f), "Touch the buttons with your right finger", 0.085f, new Vector2(0.31f, 0.03f));
+            hint.color = new Color(0.8f, 0.85f, 0.95f);
+
+            var menu = menuRoot.AddComponent<ModMenu>();
+            menu.panel = panel;
+            menu.titleText = title;
+            menu.toggleAction = Action("Toggle Mod Menu", InputActionType.Button, "<XRController>{LeftHand}/{SecondaryButton}");
+            menu.onSprite = ButtonSprite("green");
+            menu.offSprite = ButtonSprite("red");
+            menu.studentSprite = ButtonSprite("blue");
+            menu.teacherSprite = ButtonSprite("yellow");
+
+            // Main options, 5 per page; the arrows at the bottom change page.
+            var main = new GameObject("Main Page").transform;
+            main.SetParent(panel.transform, false);
+            menu.mainPage = main.gameObject;
+            const float step = 0.06f;
+            Transform Page(string n)
+            {
+                var t = new GameObject(n).transform;
+                t.SetParent(main, false);
+                return t;
+            }
+            var page1 = Page("Page 1");
+            float y = 0.12f;
+            menu.roleButton = MenuButton(page1, y, "Role", "blue", out menu.roleLabel, out menu.roleBackground); y -= step;
+            menu.flyButton = MenuButton(page1, y, "Fly", "red", out menu.flyLabel, out menu.flyBackground); y -= step;
+            menu.speedButton = MenuButton(page1, y, "Speed", "blue", out menu.speedLabel, out _); y -= step;
+            menu.jumpButton = MenuButton(page1, y, "Super jump", "red", out menu.jumpLabel, out menu.jumpBackground); y -= step;
+            menu.longArmsButton = MenuButton(page1, y, "Long arms", "red", out menu.longArmsLabel, out menu.longArmsBackground);
+            var page2 = Page("Page 2");
+            y = 0.12f;
+            menu.sizeButton = MenuButton(page2, y, "Size", "blue", out menu.sizeLabel, out _); y -= step;
+            menu.lockerButton = MenuButton(page2, y, "Locker", "yellow", out var lockerLabel, out _); y -= step;
+            lockerLabel.color = new Color(0.25f, 0.18f, 0.05f);
+            menu.restartButton = MenuButton(page2, y, "Restart class", "blue", out _, out _); y -= step;
+            menu.lobbyButton = MenuButton(page2, y, "Back to lobby", "blue", out _, out _); y -= step;
+            menu.cameraButton = MenuButton(page2, y, "Camera", "red", out menu.cameraLabel, out menu.cameraBackground);
+            var page3 = Page("Page 3");
+            y = 0.12f;
+            menu.cameraModeButton = MenuButton(page3, y, "Camera mode", "blue", out menu.cameraModeLabel, out _); y -= step;
+            menu.fovButton = MenuButton(page3, y, "FOV", "blue", out menu.fovLabel, out _);
+            menu.mainPages = new[] { page1.gameObject, page2.gameObject, page3.gameObject };
+            float arrowsY = 0.12f - step * 5.3f;
+            menu.prevPageButton = MenuButton(main, arrowsY, "<", "yellow", out var prevLabel, out _, -0.11f, 0.07f);
+            menu.nextPageButton = MenuButton(main, arrowsY, ">", "yellow", out var nextLabel, out _, 0.11f, 0.07f);
+            prevLabel.color = nextLabel.color = new Color(0.25f, 0.18f, 0.05f);
+            menu.pageLabel = PanelText("Page Label", main, new Vector3(0f, arrowsY, 0f), "1/2", 0.15f, new Vector2(0.12f, 0.045f));
+
+            // Locker page: hats, glasses and backpacks from Poly Pizza (see CREDITS.txt).
+            var locker = new GameObject("Locker Page").transform;
+            locker.SetParent(panel.transform, false);
+            menu.lockerPage = locker.gameObject;
+            y = 0.12f;
+            menu.hatButton = MenuButton(locker, y, "Hat", "green", out menu.hatLabel, out _); y -= step;
+            menu.glassesButton = MenuButton(locker, y, "Glasses", "green", out menu.glassesLabel, out _); y -= step;
+            menu.backpackButton = MenuButton(locker, y, "Backpack", "green", out menu.backpackLabel, out _); y -= step;
+            menu.furButton = MenuButton(locker, y, "Fur", "green", out menu.furLabel, out _); y -= step;
+            var lockerHint = PanelText("Locker Hint", locker, new Vector3(0f, y - 0.01f, 0f), "Touch a button to try the next one.\nLook in the lobby mirror!", 0.1f, new Vector2(0.3f, 0.07f));
+            lockerHint.color = new Color(0.8f, 0.85f, 0.95f);
+            y -= step * 1.5f;
+            menu.lockerBackButton = MenuButton(locker, y, "Back", "blue", out _, out _);
+        }
+
+        static HandButton MenuButton(Transform panel, float y, string label, string color, out TextMeshPro text, out SpriteRenderer background, float x = 0f, float width = 0.29f)
+        {
+            // The touch area is an invisible box; the looks are a Kenney UI Pack button with the label on top.
+            var go = new GameObject("Button " + label);
+            go.transform.SetParent(panel, false);
+            go.transform.localPosition = new Vector3(x, y, 0f);
+            go.transform.localScale = new Vector3(width, 0.052f, 0.025f);
+            var button = PokeButton(go);
+            button.touchMargin = 0.02f;
+            button.rightHandOnly = true;
+
+            var visual = new GameObject("Visual " + label).transform;
+            visual.SetParent(panel, false);
+            visual.localPosition = new Vector3(x, y, 0f);
+            background = Panel(visual, "Background", new Vector3(0f, 0f, 0.004f), new Vector2(width, 0.052f), ButtonSprite(color), Color.white, 0.018f, 1);
+            text = PanelText("Label", visual, new Vector3(0f, 0.003f, 0f), label, 0.15f, new Vector2(width - 0.02f, 0.045f));
+            button.pressVisual = visual;
+            return button;
+        }
+
+        // ---------- scenes ----------
+
+        static Scene NewScene(string name)
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            scene.name = name;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.95f, 0.95f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(0.78f, 0.76f, 0.72f);
+            RenderSettings.ambientGroundColor = new Color(0.68f, 0.65f, 0.6f); // ceilings face down: keep them bright
+            RenderSettings.skybox = null;
+            RenderSettings.fog = false;
+            Lightmapping.lightingSettings = new LightingSettings { bakedGI = false, realtimeGI = false };
+
+            var light = new GameObject("Sun").AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.1f;
+            light.shadows = LightShadows.None;
+            light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            return scene;
+        }
+
+        static GameObject AddRig(GameObject rigPrefab, Vector3 position, float yaw)
+        {
+            var rig = (GameObject)PrefabUtility.InstantiatePrefab(rigPrefab);
+            rig.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            return rig;
+        }
+
+        static Transform Sign(Transform parent, string name, Vector3 position, float yaw)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            return t;
+        }
+
+        /// <summary>A rounded help card: coloured header and rows of [controller icon] text.</summary>
+        static void HelpCard(Transform parent, string name, Vector3 position, float yaw, string header, string headerColor, (string icon, string text)[] rows)
+        {
+            const float w = 3.8f, rowH = 0.32f;
+            float h = 0.55f + rows.Length * rowH + 0.15f;
+            var card = Sign(parent, name, position, yaw);
+            Panel(card, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(w, h), PanelSprite, PanelColor, 0.18f);
+            float top = h / 2f;
+            Panel(card, "Header", new Vector3(0f, top - 0.3f, 0.015f), new Vector2(w - 0.2f, 0.42f), ButtonSprite(headerColor), Color.white, 0.12f, 1);
+            var title = PanelText("Title", card, new Vector3(0f, top - 0.29f, 0f), header, 3.4f, new Vector2(w - 0.4f, 0.4f));
+            if (headerColor == "yellow") title.color = new Color(0.25f, 0.18f, 0.05f);
+            float y = top - 0.55f - rowH / 2f - 0.05f;
+            foreach (var row in rows)
+            {
+                float textX = -w / 2f + 0.25f;
+                if (!string.IsNullOrEmpty(row.icon))
+                {
+                    Icon(card, "Icon", new Vector3(-w / 2f + 0.35f, y, 0.01f), PromptSprite(row.icon), 0.3f);
+                    textX = -w / 2f + 0.6f;
+                }
+                float textW = w / 2f - 0.15f - textX;
+                var t = PanelText("Row", card, new Vector3(textX + textW / 2f, y, 0f), row.text, 2.1f, new Vector2(textW, rowH));
+                t.alignment = TextAlignmentOptions.Left;
+                y -= rowH;
+            }
+        }
+
+        static void BuildLobby(GameObject rigPrefab)
+        {
+            var scene = NewScene("Lobby");
+            var env = new GameObject("Environment").transform;
+            var look = new RoomLook { wall = "beige_wall_001", floor = "floor_tiles_06", ceiling = "ceiling_interior", floorRepeat = 1.5f, wallTint = new Color(0.95f, 0.92f, 1f) };
+            // A big lobby (16 x 14 m): the front half is for starting the game, the back half is a playground.
+            const float W = 16f, D = 14f, H = 4.5f;
+            TexturedRoom(env, W, D, H, look, null);
+
+            Model("rugRound", env, new Vector3(0f, 0f, 1.2f), 0f, 3f, FitAxis.Width, false);
+            Model("loungeSofa", env, new Vector3(-W / 2f + 0.8f, 0f, 3.2f), 90f, 0.8f);
+            Model("loungeSofaLong", env, new Vector3(-W / 2f + 0.8f, 0f, 0.2f), 90f, 0.8f);
+            Model("pottedPlant", env, new Vector3(-W / 2f + 0.6f, 0f, D / 2f - 0.6f), 0f, 1.2f);
+            Model("pottedPlant", env, new Vector3(W / 2f - 0.6f, 0f, D / 2f - 0.6f), 0f, 1.2f);
+            Model("lampWall", env, new Vector3(-W / 2f + 0.08f, 2.6f, -2f), -90f, 0.35f, FitAxis.Height, false);
+            Model("lampWall", env, new Vector3(-W / 2f + 0.08f, 2.6f, 2f), -90f, 0.35f, FitAxis.Height, false);
+            Model("lampSquareCeiling", env, new Vector3(-3.5f, H - 0.3f, 2.5f), 0f, 0.3f, FitAxis.Height, false);
+            Model("lampSquareCeiling", env, new Vector3(3.5f, H - 0.3f, 2.5f), 0f, 0.3f, FitAxis.Height, false);
+            Model("lampSquareCeiling", env, new Vector3(-3.5f, H - 0.3f, -3.5f), 0f, 0.3f, FitAxis.Height, false);
+            Model("lampSquareCeiling", env, new Vector3(3.5f, H - 0.3f, -3.5f), 0f, 0.3f, FitAxis.Height, false);
+            Playground(env, W, D);
+
+            float wallZ = D / 2f - 0.06f;
+            var title = Text("Title", env, new Vector3(0f, 2.8f, wallZ), "GUESS WHO FARTED", 6f, new Vector2(8f, 0.8f));
+            title.color = new Color(1f, 0.85f, 0.25f);
+            var countdownCard = Sign(env, "CountdownCard", new Vector3(0f, 2.22f, wallZ), 0f);
+            Panel(countdownCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(4.2f, 0.55f), PanelSprite, PanelColor, 0.2f);
+            var countdown = PanelText("Countdown", countdownCard, Vector3.zero, "Class starts in 30 s", 3.2f, new Vector2(4f, 0.5f));
+
+            HelpCard(env, "Help Student", new Vector3(-2.15f, 1.15f, wallZ), 0f, "STUDENT", "blue", new[]
+            {
+                ("quest_trigger_right", "Right trigger: fart"),
+                ("", "Cover your mouth right away: it sounds like a cough"),
+                ("", "Ruler hit: 1 minute out of class"),
+            });
+            HelpCard(env, "Help Teacher", new Vector3(2.15f, 1.15f, wallZ), 0f, "TEACHER", "yellow", new[]
+            {
+                ("", "Hit the farter with your ruler"),
+                ("", "Open the windows to let the gas out"),
+                ("quest_grip_right", "Grip: pick up folders, poke keys with your finger"),
+                ("", "Punish 5 innocents and you're fired"),
+            });
+
+            var lastCard = Sign(env, "LastResultCard", new Vector3(-W / 2f + 0.06f, 2.1f, 1.7f), -90f);
+            Panel(lastCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(4.2f, 1.4f), PanelSprite, PanelColor, 0.2f);
+            var last = PanelText("LastResult", lastCard, Vector3.zero, "", 2f, new Vector2(4f, 1.2f));
+
+            // Mirror on the right wall to see your own character, with the menu help next to it.
+            Mirror(env, new Vector3(W / 2f - 0.06f, 1.45f, 1.2f), -90f, 1.6f, 2.2f);
+            var menuCard = Sign(env, "MenuHelpCard", new Vector3(W / 2f - 0.06f, 1.6f, 3.4f), 90f);
+            Panel(menuCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(1.9f, 1.1f), PanelSprite, PanelColor, 0.15f);
+            Icon(menuCard, "Y", new Vector3(0f, 0.25f, 0.01f), PromptSprite("quest_button_y"), 0.4f);
+            PanelText("MenuHelp", menuCard, new Vector3(0f, -0.2f, 0f), "Test menu\n<size=70%>fly, size, long arms, camera...</size>", 2f, new Vector2(1.8f, 0.6f));
+
+            // Start button: a big green Kenney button lying on a side table.
+            var pedestal = Model("sideTable", env, new Vector3(0f, 0f, 1.6f), 0f, 0.85f);
+            float top = pedestal != null ? WorldTop(pedestal) : 0.85f;
+            var start = new GameObject("StartButton");
+            start.transform.SetParent(env, false);
+            start.transform.position = new Vector3(0f, top + 0.03f, 1.6f);
+            start.transform.localScale = new Vector3(0.36f, 0.06f, 0.2f);
+            var hb = PokeButton(start);
+            hb.touchMargin = 0.05f;
+            var startVisual = Sign(env, "StartButtonVisual", new Vector3(0f, top + 0.006f, 1.6f), 0f);
+            startVisual.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Panel(startVisual, "Button", Vector3.zero, new Vector2(0.4f, 0.22f), ButtonSprite("green"), Color.white, 0.05f, 1);
+            var startText = PanelText("Label", startVisual, new Vector3(0f, 0.008f, -0.004f), "START", 0.9f, new Vector2(0.38f, 0.2f));
+            startText.textWrappingMode = TextWrappingModes.NoWrap;
+            hb.pressVisual = startVisual;
+            var lobbyStart = start.AddComponent<LobbyStart>();
+            lobbyStart.countdownText = countdown;
+            lobbyStart.lastResultText = last;
+            var startLabel = Sign(env, "StartLabel", new Vector3(0f, top + 0.45f, 1.6f), 0f);
+            Panel(startLabel, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(0.9f, 0.2f), PanelSprite, PanelColor, 0.07f);
+            PanelText("Label", startLabel, Vector3.zero, "Touch to start now", 0.9f, new Vector2(0.85f, 0.2f));
+
+            AddRig(rigPrefab, new Vector3(0f, 0.05f, -1.2f), 0f);
+            EditorSceneManager.SaveScene(scene, ScenesDir + "/Lobby.unity");
+        }
+
+        static void BuildClassroom(GameObject rigPrefab, GasCloud cloud)
+        {
+            var scene = NewScene("Classroom");
+            var env = new GameObject("Environment").transform;
+            // Bigger classroom (17 x 14 m): 5 columns x 4 rows of desks.
+            const float W = 17f, D = 14f, H = 3.8f;
+            const float F = D / 2f - 5.5f, L = W / 2f - 7f; // how much further the front wall and the side walls are than before
+            var windowZs = new[] { -4.5f, -1.5f, 1.5f, 4.5f };
+            var classLook = new RoomLook { wall = "plastered_wall_04", floor = "laminate_floor_02", ceiling = "ceiling_interior", wallTint = new Color(1f, 0.97f, 0.88f), floorRepeat = 2.2f };
+            // The back wall has a big window onto the hallway: students sent out can watch the class.
+            var hallWindow = new WallOpening { halfWidth = 1.6f, bottom = 0.9f, top = 2.2f };
+            TexturedRoom(env, W, D, H, classLook, windowZs, backOpening: hallWindow);
+
+            // Outside ground and windows
+            Prim(PrimitiveType.Cube, "Outside", env, new Vector3(W / 2f + 7f, -0.05f, 0f), new Vector3(14f, 0.1f, 36f), Mat("Grass", new Color(0.35f, 0.6f, 0.3f)));
+            var windows = new List<ClassroomWindow>();
+            foreach (float z in windowZs) windows.Add(WindowAt(env, W / 2f, z));
+            TreesOutside(env, W / 2f);
+
+            // Chalkboard (front = +Z): time left, gas percentage and the teacher's score.
+            // "Blackboard" by jeremy (poly.pizza, CC-BY 3.0), stretched to 4.6 m wide and pushed against the wall.
+            var chalkboard = Prop("Chalkboard", env, new Vector3(0f, 0.75f, D / 2f - 0.3f), BoardYaw, 1.95f, FitAxis.Height, false);
+            var cbScale = chalkboard.transform.localScale;
+            var cbBounds = LocalBounds(chalkboard.transform);
+            chalkboard.transform.localScale = new Vector3(cbScale.x * 4.6f / Mathf.Max(0.01f, cbBounds.size.x * cbScale.x), cbScale.y, cbScale.z);
+            float cbMaxZ = float.MinValue;
+            foreach (var r in chalkboard.GetComponentsInChildren<Renderer>()) cbMaxZ = Mathf.Max(cbMaxZ, r.bounds.max.z);
+            chalkboard.transform.position += Vector3.forward * (D / 2f - cbMaxZ);
+            float boardZ = SurfaceZ(chalkboard, new Vector3(0.3f, 1.95f, 0f), D / 2f - 0.03f) + 0.01f;
+            var board = new GameObject("BoardDisplay").AddComponent<BoardDisplay>();
+            board.transform.SetParent(env, false);
+            board.timeText = Text("BoardTime", env, new Vector3(-1.1f, 1.95f, boardZ - 0.04f), "4:00", 9f, new Vector2(2.2f, 0.9f));
+            board.gasText = Text("BoardGas", env, new Vector3(1.1f, 2.05f, boardZ - 0.04f), "FARTS 0%", 4f, new Vector2(2.4f, 0.5f));
+            board.gasText.textWrappingMode = TextWrappingModes.NoWrap;
+            board.infoText = Text("BoardInfo", env, new Vector3(0f, 1.2f, boardZ - 0.04f), "", 1.9f, new Vector2(4.4f, 0.5f));
+            // Coloured fart bar under the percentage: rounded track and fill (Kenney UI Pack)
+            Panel(env, "GasBarTrack", new Vector3(1.1f, 1.62f, boardZ - 0.01f), new Vector2(2.1f, 0.24f), PanelSprite, new Color(0.05f, 0.08f, 0.06f, 0.85f), 0.1f);
+            board.gasBarFill = Panel(env, "GasBarFill", new Vector3(1.1f, 1.62f, boardZ - 0.015f), new Vector2(2f, 0.16f), PanelSprite, new Color(0.45f, 0.85f, 0.25f), 0.07f, 1);
+            board.gasBarWidth = 2f;
+            // Wall clock: "Clock" by jeremy (poly.pizza, CC-BY 3.0)
+            Prop("WallClock", env, new Vector3(3.35f, 2.35f, D / 2f - 0.05f), BoardYaw, 0.5f, FitAxis.Height, false);
+            Prop("Corkboard", env, new Vector3(-W / 2f + 0.06f, 1.2f, -0.8f), BoardYaw + 90f, 1.1f, FitAxis.Height, false);
+
+            // Teacher's desk with the computer (front-left). Kenney furniture faces -Z, so 180 turns it to the board side.
+            var deskPos = new Vector3(-4.4f - L, 0f, 3.9f + F);
+            var desk = Model("desk", env, deskPos, 180f, 0.78f);
+            float deskTop = desk != null ? WorldTop(desk) : 0.78f;
+            Model("chairDesk", env, new Vector3(-5.3f - L, 0f, 4.85f + F), 0f, 1f);
+            PaperBinAt(env, new Vector3(-6.5f - L, 0f, 5.0f + F));
+            PaperBinAt(env, new Vector3(W / 2f - 0.5f, 0f, -D / 2f + 0.5f));
+            SchoolProp("calculator_google", env, new Vector3(deskPos.x + 0.45f, deskTop, deskPos.z - 0.2f), 190f, 0.12f);
+            var computer = BuildComputer(env, new Vector3(deskPos.x, deskTop, deskPos.z), 180f);
+            Prop("Globe", env, new Vector3(deskPos.x + 0.75f, deskTop, deskPos.z + 0.05f), 30f, 0.38f, FitAxis.Height, false);
+            Prop("Apple", env, new Vector3(deskPos.x - 0.7f, deskTop, deskPos.z - 0.15f), 0f, 0.09f, FitAxis.Height, false);
+            Prop("BookStack", env, new Vector3(deskPos.x - 0.75f, deskTop, deskPos.z + 0.15f), 10f, 0.25f, FitAxis.Width, false);
+
+            // Grade folders on a side table next to the desk (only used by the teacher player)
+            var folderTable = Model("table", env, new Vector3(-6.3f - L, 0f, 3.6f + F), 90f, 1.2f, FitAxis.Width);
+            float folderTop = folderTable != null ? WorldTop(folderTable) : 0.6f;
+            string[][] names =
+            {
+                new[] { "Lucy", "Mark", "Sarah", "Hugo" },
+                new[] { "Nora", "Ike", "Paula", "Danny" },
+                new[] { "Amy", "Mario", "Irene", "Leo" },
+            };
+            int[][] marks = { new[] { 7, 5, 9, 4 }, new[] { 6, 8, 3, 10 }, new[] { 9, 2, 7, 6 } };
+            for (int i = 0; i < 3; i++)
+                BuildFolder(env, "Class " + (i + 1) + "B", names[i], marks[i], new Vector3(-6.3f - L, folderTop + 0.01f, 3.6f + F + (i - 1) * 0.36f), -90f, i);
+
+            // Student desks: 5 columns x 4 rows facing the board; the chairs face the board too.
+            var seats = new List<Vector3>();
+            float[] xs = { -6f, -3f, 0f, 3f, 6f };
+            float[] zs = { 3.0f, 0.7f, -1.6f, -3.9f };
+            foreach (float z in zs)
+                foreach (float x in xs)
+                {
+                    var table = Model("table", env, new Vector3(x, 0f, z), 0f, 1.0f, FitAxis.Width);
+                    Model("chair", env, new Vector3(x, 0f, z - 0.65f), 180f, 0.85f);
+                    // Pencil, eraser, notebook and a sheet of paper to crumple and throw
+                    DeskSupplies(env, new Vector3(x, 0f, z), table != null ? WorldTop(table) : 0.72f, seats.Count);
+                    seats.Add(new Vector3(x, 0f, z - 0.65f));
+                }
+
+            Model("bookcaseOpen", env, new Vector3(-5.6f - L, 0f, -D / 2f + 0.3f), 0f, 1.8f);
+            Prop("Books", env, new Vector3(-5.6f - L, 1.81f, -D / 2f + 0.32f), 180f, 0.5f, FitAxis.Width, false);
+            Model("plantSmall3", env, new Vector3(W / 2f - 0.2f, 1.0f, 0f), 0f, 0.35f, FitAxis.Height, false);
+            Model("plantSmall2", env, new Vector3(W / 2f - 0.2f, 1.0f, -3f), 0f, 0.35f, FitAxis.Height, false);
+            Model("lampWall", env, new Vector3(-W / 2f + 0.03f, 2.3f, 2.5f), 90f, 0.35f, FitAxis.Height, false);
+            Model("lampWall", env, new Vector3(-W / 2f + 0.03f, 2.3f, -3.5f), 90f, 0.35f, FitAxis.Height, false);
+            Model("bookcaseClosedWide", env, new Vector3(-3.4f, 0f, -D / 2f + 0.3f), 0f, 1.6f);
+            Model("bookcaseClosedDoors", env, new Vector3(5.6f + L, 0f, -D / 2f + 0.3f), 0f, 1.8f);
+            Model("pottedPlant", env, new Vector3(W / 2f - 0.6f, 0f, -D / 2f + 0.6f), 0f, 1.1f);
+            Model("pottedPlant", env, new Vector3(-W / 2f + 0.6f, 0f, -D / 2f + 0.6f), 0f, 1.1f);
+            Model("coatRackStanding", env, new Vector3(W / 2f - 0.7f, 0f, D / 2f - 0.6f), 0f, 1.8f);
+            foreach (float lx in new[] { -4.5f, 0f, 4.5f })
+                foreach (float lz in new[] { -3f, 2.5f })
+                    Model("lampSquareCeiling", env, new Vector3(lx, H - 0.3f, lz), 0f, 0.3f, FitAxis.Height, false);
+
+            // Hallway behind the back wall: where caught students wait a minute.
+            var hallway = new GameObject("Hallway").transform;
+            hallway.SetParent(env, false);
+            hallway.localPosition = new Vector3(0f, 0f, -D / 2f - 1.6f);
+            var hallLook = new RoomLook { wall = "beige_wall_001", floor = "floor_tiles_06", ceiling = "ceiling_interior", floorRepeat = 1.5f, wallTint = new Color(0.85f, 0.92f, 1f) };
+            TexturedRoom(hallway, 12f, 3f, 3f, hallLook, null, frontWall: false); // the classroom's back wall (with the window) closes it
+            Model("bench", env, new Vector3(-1.6f, 0f, -D / 2f - 2.6f), 180f, 0.5f);
+            Model("bench", env, new Vector3(1.6f, 0f, -D / 2f - 2.6f), 180f, 0.5f);
+            Model("pottedPlant", env, new Vector3(4.4f, 0f, -D / 2f - 2.5f), 0f, 1.1f);
+            Model("pottedPlant", env, new Vector3(-4.4f, 0f, -D / 2f - 2.5f), 0f, 1.1f);
+            // Window between hallway and classroom: glass plus a rounded wooden frame on both sides.
+            float wallMid = -D / 2f - 0.05f;
+            var glass = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            glass.name = "HallWindowGlass";
+            Object.DestroyImmediate(glass.GetComponent<Collider>());
+            glass.transform.SetParent(env, false);
+            glass.transform.position = new Vector3(0f, (hallWindow.bottom + hallWindow.top) / 2f, wallMid);
+            glass.transform.localScale = new Vector3(hallWindow.halfWidth * 2f, hallWindow.top - hallWindow.bottom, 1f);
+            glass.GetComponent<Renderer>().sharedMaterial = Mat("HallGlass", new Color(0.75f, 0.9f, 1f, 0.12f), transparent: true, smoothness: 0.95f);
+            var glassBlock = glass.AddComponent<BoxCollider>(); // you can't climb back in through the window
+            glassBlock.size = new Vector3(1f, 1f, 0.1f);
+            var frameColor = new Color(0.55f, 0.38f, 0.22f);
+            float midY = (hallWindow.bottom + hallWindow.top) / 2f, openW = hallWindow.halfWidth * 2f, openH = hallWindow.top - hallWindow.bottom;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float fz = wallMid + side * 0.06f;
+                Panel(env, "HallWindowFrame Top", new Vector3(0f, hallWindow.top, fz), new Vector2(openW + 0.24f, 0.12f), PanelSprite, frameColor, 0.05f);
+                Panel(env, "HallWindowFrame Bottom", new Vector3(0f, hallWindow.bottom, fz), new Vector2(openW + 0.24f, 0.12f), PanelSprite, frameColor, 0.05f);
+                Panel(env, "HallWindowFrame Left", new Vector3(-hallWindow.halfWidth, midY, fz), new Vector2(0.12f, openH + 0.24f), PanelSprite, frameColor, 0.05f);
+                Panel(env, "HallWindowFrame Right", new Vector3(hallWindow.halfWidth, midY, fz), new Vector2(0.12f, openH + 0.24f), PanelSprite, frameColor, 0.05f);
+            }
+            // Big countdown above the window, on the hallway side (facing the bench).
+            var hallCard = Sign(env, "HallCountdown", new Vector3(0f, 2.6f, wallMid - 0.07f), 0f);
+            Panel(hallCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(3.4f, 0.74f), PanelSprite, PanelColor, 0.2f);
+            var hallText = PanelText("Countdown", hallCard, Vector3.zero, "OUT OF CLASS", 4f, new Vector2(3.2f, 0.7f));
+            hallText.textWrappingMode = TextWrappingModes.NoWrap;
+            hallText.enableAutoSizing = true;
+            hallText.fontSizeMin = 1.5f;
+            hallText.fontSizeMax = 4f;
+            hallCard.gameObject.AddComponent<HallwayDisplay>().text = hallText;
+
+            // Game systems
+            var systems = new GameObject("GameSystems");
+            var gm = systems.AddComponent<GameManager>();
+            gm.popupFont = Font();
+            Transform Spot(string n, Vector3 p, float yaw = 0f)
+            {
+                var t = new GameObject(n).transform;
+                t.SetParent(systems.transform, false);
+                t.SetPositionAndRotation(p, Quaternion.Euler(0f, yaw, 0f));
+                return t;
+            }
+            gm.hallwaySpot = Spot("Hallway Spot", new Vector3(0f, 0.4f, -D / 2f - 2.3f), 0f);
+
+            // Bot students: gorillas like the player (legless), each with its own fur and outfit.
+            var studentCtrl = GorillaController();
+            var furs = new[] { new Color(0.36f, 0.2f, 0.1f), new Color(0.05f, 0.05f, 0.06f), new Color(0.45f, 0.2f, 0.08f), new Color(0.38f, 0.38f, 0.4f), new Color(0.5f, 0.42f, 0.32f),
+                               new Color(0.25f, 0.15f, 0.08f), new Color(0.55f, 0.35f, 0.2f), new Color(0.2f, 0.2f, 0.22f), new Color(0.42f, 0.28f, 0.15f) };
+            var hats = new[] { "cap_google", "beanie", "propeller", null, "headphones_toastie", "santa", null, "cowboy_google", "beanie" };
+            var glasses = new[] { null, "heartglasses", null, "sunglasses_jeremy", null, null, "partyglasses", null, null };
+            var packs = new[] { "backpack_jeremy", "backpack_alex", "backpack_q1", "backpack_toastie", "backpack_jeremy", "backpack_alex", "backpack_toastie", "backpack_q1", "backpack_jeremy" };
+            var botNames = new[] { "Lucy", "Mark", "Sarah", "Hugo", "Nora", "Ike", "Paula", "Danny", "Amy" };
+            int[] botSeats = { 1, 3, 5, 6, 8, 11, 12, 14, 18 }; // the rest are free (the player's seat among them)
+            for (int i = 0; i < botSeats.Length; i++)
+            {
+                var student = GorillaBot("Student " + botNames[i], 1.45f, studentCtrl, furs[i], hats[i], glasses[i], packs[i], false);
+                student.transform.position = seats[botSeats[i]] + new Vector3(0f, 0.42f, 0.05f); // seat height of the chair
+                SitOnRoot(student);
+                var identity = student.AddComponent<StudentIdentity>();
+                identity.displayName = botNames[i];
+                var bot = student.AddComponent<BotStudent>();
+                bot.headBone = FindDeep(student.transform, "Head");
+                bot.gasCloudPrefab = cloud;
+            }
+
+            // Bot teacher (legless, holding a ruler)
+            var teacher = GorillaBot("Teacher", 1.8f, GorillaTeacherController(), new Color(0.16f, 0.16f, 0.17f), null, null, null, true);
+            teacher.transform.position = new Vector3(0f, 0f, 4.4f + F);
+            teacher.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            var agent = teacher.AddComponent<NavMeshAgent>();
+            agent.radius = 0.3f;
+            agent.height = 1.8f;
+            agent.speed = 1.4f;
+            agent.angularSpeed = 300f;
+            agent.acceleration = 8f;
+            agent.stoppingDistance = 0.15f;
+            agent.baseOffset = 0f;
+            agent.enabled = false; // enabled by TeacherAI once the NavMesh is built at runtime
+
+            var surfaceGo = new GameObject("NavMesh");
+            var surface = surfaceGo.AddComponent<NavMeshSurface>();
+            surface.collectObjects = CollectObjects.All;
+            surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+            surface.layerMask = 1 << 0;
+            surface.buildHeightMesh = true; // keeps the teacher's feet on the floor
+
+            var ai = teacher.AddComponent<TeacherAI>();
+            // What the bot teacher is doing, above its head (task and progress, "*sniff sniff*", ...).
+            var status = Text("Teacher Status", teacher.transform, new Vector3(0f, 2.05f, 0f), "", 1.4f, new Vector2(2.2f, 0.4f));
+            status.color = new Color(1f, 0.92f, 0.3f);
+            ai.statusText = status;
+            ai.navMeshSurface = surface;
+            ai.animator = teacher.GetComponentInChildren<Animator>();
+            var boardLook = Spot("Look Board", new Vector3(0f, 1.6f, D / 2f));
+            var screenLook = computer.screen.transform;
+            var boardSpot = Spot("Spot Board", new Vector3(1.0f, 0f, 4.7f + F));
+            var computerSpot = Spot("Spot Computer", new Vector3(deskPos.x, 0f, deskPos.z + 0.85f));
+            TeacherTaskPoint Task(string label, Transform spot, Transform look, TeacherTaskKind kind, float secs, ClassroomWindow w = null, GradeComputer pc = null) =>
+                new TeacherTaskPoint { label = label, spot = spot, lookAt = look, kind = kind, workSeconds = secs, window = w, computer = pc };
+            Transform WindowSpot(int i) => Spot("Spot Window " + i, new Vector3(W / 2f - 0.8f, 0f, windowZs[i]));
+            ai.route = new List<TeacherTaskPoint>
+            {
+                Task("Writing on the board", boardSpot, boardLook, TeacherTaskKind.ClassTask, 14f),
+                Task("Opening window 1", WindowSpot(0), windows[0].pane, TeacherTaskKind.OpenWindow, 3f, windows[0]),
+                Task("Walking around", Spot("Spot Back", new Vector3(1.5f, 0f, -D / 2f + 1.1f)), boardLook, TeacherTaskKind.Patrol, 4f),
+                Task("Typing marks", computerSpot, screenLook, TeacherTaskKind.ClassTask, 25f, null, computer),
+                Task("Opening window 2", WindowSpot(1), windows[1].pane, TeacherTaskKind.OpenWindow, 3f, windows[1]),
+                Task("Walking around", Spot("Spot Aisle", new Vector3(-4.5f, 0f, -0.45f)), boardLook, TeacherTaskKind.Patrol, 4f),
+                Task("Writing on the board", boardSpot, boardLook, TeacherTaskKind.ClassTask, 14f),
+                Task("Opening window 3", WindowSpot(2), windows[2].pane, TeacherTaskKind.OpenWindow, 3f, windows[2]),
+                Task("Typing marks", computerSpot, screenLook, TeacherTaskKind.ClassTask, 25f, null, computer),
+                Task("Opening window 4", WindowSpot(3), windows[3].pane, TeacherTaskKind.OpenWindow, 3f, windows[3]),
+                Task("Walking around", Spot("Spot Aisle 2", new Vector3(4.5f, 0f, -2.75f)), boardLook, TeacherTaskKind.Patrol, 4f),
+            };
+
+            // Task spot on the chalkboard for the teacher player (the folders are the other tasks)
+            TaskSpotAt(env, "Task Board", new Vector3(2.6f, 1.3f, D / 2f - 0.1f));
+
+            var setup = systems.AddComponent<ClassroomSetup>();
+            setup.studentSpawn = Spot("Student Spawn", new Vector3(1.5f, 0.05f, -D / 2f + 1.1f));
+            setup.teacherSpawn = Spot("Teacher Spawn", new Vector3(0f, 0.05f, 4.4f + F), 180f);
+            setup.teacherBot = teacher;
+            gm.studentReturnSpot = setup.studentSpawn;
+
+            AddRig(rigPrefab, setup.studentSpawn.position, 0f);
+            EditorSceneManager.SaveScene(scene, ScenesDir + "/Classroom.unity");
+        }
+
+        /// <summary>
+        /// Computer on the teacher's desk: a screen, a keyboard with real keys (0-9, delete, OK) and a tray for the folder.
+        /// Built in a local frame where the user stands at -Z looking +Z, then turned by <paramref name="yaw"/>.
+        /// </summary>
+        static GradeComputer BuildComputer(Transform parent, Vector3 deskTopCenter, float yaw)
+        {
+            var root = new GameObject("Computer").transform;
+            root.SetParent(parent, false);
+            root.SetPositionAndRotation(deskTopCenter, Quaternion.Euler(0f, yaw, 0f));
+
+            var screenModel = Model("computerScreen", root, Vector3.zero, 0f, 0.45f, FitAxis.Height, false);
+            screenModel.transform.localPosition = Vector3.zero;
+            screenModel.transform.localRotation = Quaternion.identity;
+            var sb = LocalBounds(screenModel.transform);
+            float s = screenModel.transform.localScale.x;
+            screenModel.transform.localPosition = new Vector3(-sb.center.x * s, -sb.min.y * s, 0.12f - sb.center.z * s);
+            // Screen text just in front of the panel
+            float frontZ = 0.12f - sb.size.z * s * 0.5f - 0.006f;
+            var screenText = Text("ScreenText", root, new Vector3(0f, sb.size.y * s * 0.58f, frontZ), "GRADE SYSTEM", 0.55f, new Vector2(sb.size.x * s * 0.85f, sb.size.y * s * 0.62f));
+            screenText.color = new Color(0.85f, 1f, 0.9f);
+            Panel(root, "ScreenGlow", new Vector3(0f, sb.size.y * s * 0.58f, frontZ + 0.003f), new Vector2(sb.size.x * s * 0.88f, sb.size.y * s * 0.66f), PanelSprite, new Color(0.06f, 0.16f, 0.28f), 0.015f);
+
+            var keyboard = Model("computerKeyboard", root, Vector3.zero, 0f, 0.62f, FitAxis.Width, false);
+            keyboard.transform.localRotation = Quaternion.identity;
+            var kb = LocalBounds(keyboard.transform);
+            float ks = keyboard.transform.localScale.x;
+            keyboard.transform.localPosition = new Vector3(-kb.center.x * ks, -kb.min.y * ks, -0.2f - kb.center.z * ks);
+            float keyTop = kb.size.y * ks + 0.004f;
+
+            var pc = root.gameObject.AddComponent<GradeComputer>();
+            pc.screen = screenText;
+            var keys = new GameObject("Keys").transform;
+            keys.SetParent(root, false);
+            pc.keyboardKeys = keys.gameObject;
+            string[] labels = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "←", "OK" };
+            const float pitch = 0.05f;
+            for (int i = 0; i < labels.Length; i++)
+            {
+                float x = (i - (labels.Length - 1) / 2f) * pitch;
+                bool ok = labels[i] == "OK";
+                // Touch box (invisible) + key cap image from Kenney Input Prompts lying on the keyboard
+                var key = new GameObject("Key " + labels[i]);
+                key.transform.SetParent(keys, false);
+                key.transform.localPosition = new Vector3(x, keyTop + 0.008f, -0.2f);
+                key.transform.localScale = new Vector3(0.044f, 0.016f, 0.05f);
+                var hb = PokeButton(key);
+                hb.touchMargin = 0.012f;
+                hb.cooldown = 0.15f;
+                string cap = i < 10 ? "keyboard_" + labels[i] : (i == 10 ? "keyboard_backspace_icon" : "keyboard_enter");
+                var capSprite = Icon(keys, "Cap " + labels[i], new Vector3(x, keyTop + 0.002f, -0.2f), PromptSprite(cap), 0.05f, 1);
+                capSprite.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                if (ok) capSprite.color = new Color(0.6f, 1f, 0.6f);
+                hb.pressVisual = capSprite.transform;
+                if (i < 9) pc.digitKeys[i + 1] = hb;
+                else if (i == 9) pc.digitKeys[0] = hb;
+                else if (i == 10) pc.deleteKey = hb;
+                else pc.okKey = hb;
+            }
+
+            var tray = new GameObject("FolderTray").transform;
+            tray.SetParent(root, false);
+            tray.localPosition = new Vector3(0.48f, 0.03f, -0.12f);
+            pc.tray = tray;
+            var trayLabel = Text("TrayLabel", root, new Vector3(0.48f, 0.005f, -0.32f), "Put the folder here", 0.4f, new Vector2(0.34f, 0.06f));
+            trayLabel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            trayLabel.color = new Color(0.25f, 0.15f, 0.08f);
+            return pc;
+        }
+
+        static void BuildFolder(Transform parent, string title, string[] names, int[] marks, Vector3 position, float yaw, int index)
+        {
+            var root = new GameObject(title) { layer = GrabLayer };
+            root.transform.SetParent(parent, false);
+            root.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+
+            // The model stands upright; lay it flat with the cover facing up.
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(FolderModel);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(asset, root.transform);
+            model.name = "Model";
+            model.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            model.transform.localScale = Vector3.one;
+            var lb = LocalBounds(root.transform);
+            float s = 0.3f / Mathf.Max(lb.size.x, 0.0001f);
+            model.transform.localScale = Vector3.one * s;
+            lb = LocalBounds(root.transform);
+            model.transform.localPosition = new Vector3(-lb.center.x, -lb.min.y, -lb.center.z);
+            lb = LocalBounds(root.transform);
+            var colors = new[] { new Color(0.95f, 0.55f, 0.2f), new Color(0.3f, 0.55f, 0.95f), new Color(0.85f, 0.3f, 0.45f) };
+            var mat = Mat("Folder" + index, colors[index % colors.Length]);
+            foreach (var r in model.GetComponentsInChildren<Renderer>()) { r.sharedMaterial = mat; r.shadowCastingMode = ShadowCastingMode.Off; }
+
+            var box = root.AddComponent<BoxCollider>();
+            box.center = lb.center;
+            box.size = lb.size;
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = 0.3f;
+            rb.isKinematic = true;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            MakeGrabbable(root, true);
+
+            var cover = Text("Cover", root.transform, new Vector3(0f, lb.max.y + 0.002f, 0f), "", 0.32f, new Vector2(lb.size.x * 0.9f, lb.size.z * 0.9f));
+            cover.color = new Color(0.1f, 0.1f, 0.12f);
+            cover.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var folder = root.AddComponent<GradeFolder>();
+            folder.title = title;
+            folder.studentNames = names;
+            folder.marks = marks;
+            folder.coverText = cover;
+            folder.RefreshCover();
+            SetLayerRecursive(root, GrabLayer);
+        }
+
+        static void TaskSpotAt(Transform parent, string name, Vector3 position)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = position;
+            var marker = Panel(go.transform, "Marker", Vector3.zero, new Vector2(0.28f, 0.28f), PanelSprite, new Color(1f, 0.85f, 0.2f), 0.06f, 1);
+            go.AddComponent<TaskSpot>().marker = marker;
+            Text("Label", go.transform, new Vector3(0f, 0.22f, -0.03f), "Hold your hand here", 0.9f, new Vector2(0.8f, 0.15f));
+        }
+
+        // ---------- building blocks ----------
+
+        static void Room(Transform parent, float w, float d, float h, Material wall, Material floor, float[] windowZsOnRightWall)
+        {
+            Prim(PrimitiveType.Cube, "Floor", parent, new Vector3(0f, -0.05f, 0f), new Vector3(w, 0.1f, d), floor);
+            Prim(PrimitiveType.Cube, "Ceiling", parent, new Vector3(0f, h + 0.05f, 0f), new Vector3(w, 0.1f, d), Mat("Ceiling", new Color(0.75f, 0.75f, 0.72f), emissive: true));
+            Prim(PrimitiveType.Cube, "Wall Front", parent, new Vector3(0f, h / 2f, d / 2f + 0.05f), new Vector3(w, h, 0.1f), wall);
+            Prim(PrimitiveType.Cube, "Wall Back", parent, new Vector3(0f, h / 2f, -d / 2f - 0.05f), new Vector3(w, h, 0.1f), wall);
+            Prim(PrimitiveType.Cube, "Wall Left", parent, new Vector3(-w / 2f - 0.05f, h / 2f, 0f), new Vector3(0.1f, h, d), wall);
+
+            float x = w / 2f + 0.05f;
+            if (windowZsOnRightWall == null)
+            {
+                Prim(PrimitiveType.Cube, "Wall Right", parent, new Vector3(x, h / 2f, 0f), new Vector3(0.1f, h, d), wall);
+                return;
+            }
+
+            // Right wall with 1.2 m x 1.2 m openings between 1.0 m and 2.2 m height
+            const float sill = 1.0f, top = 2.2f, half = 0.6f;
+            Prim(PrimitiveType.Cube, "Wall Right Low", parent, new Vector3(x, sill / 2f, 0f), new Vector3(0.1f, sill, d), wall);
+            Prim(PrimitiveType.Cube, "Wall Right High", parent, new Vector3(x, (top + h) / 2f, 0f), new Vector3(0.1f, h - top, d), wall);
+            float z0 = -d / 2f;
+            foreach (float wz in windowZsOnRightWall)
+            {
+                float z1 = wz - half;
+                if (z1 > z0) Prim(PrimitiveType.Cube, "Wall Right Pillar", parent, new Vector3(x, (sill + top) / 2f, (z0 + z1) / 2f), new Vector3(0.1f, top - sill, z1 - z0), wall);
+                z0 = wz + half;
+            }
+            if (d / 2f > z0) Prim(PrimitiveType.Cube, "Wall Right Pillar", parent, new Vector3(x, (sill + top) / 2f, (z0 + d / 2f) / 2f), new Vector3(0.1f, top - sill, d / 2f - z0), wall);
+        }
+
+        // ---------- characters (Kenney Mini Characters, CC0) ----------
+
+        const string MiniChars = "Assets/ThirdParty/Kenney/MiniCharacters/Models/";
+        const string ClipSource = MiniChars + "character-male-a.fbx";
+        static readonly string[] LoopingClips = { "idle", "walk", "sit", "interact-right" };
+
+        class CharacterStyle
+        {
+            public bool armless;     // the player's own body: the floating hands are the arms
+            public bool backpack;
+            public bool ruler;
+            public bool collider = true;
+        }
+
+        static void ConfigureCharacterImports()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { MiniChars.TrimEnd('/') }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+                var clips = importer.clipAnimations.Length > 0 ? importer.clipAnimations : importer.defaultClipAnimations;
+                bool changed = false;
+                foreach (var clip in clips)
+                    if (System.Array.IndexOf(LoopingClips, clip.name) >= 0 && !clip.loopTime) { clip.loopTime = true; changed = true; }
+                if (changed || importer.clipAnimations.Length == 0)
+                {
+                    importer.clipAnimations = clips;
+                    importer.SaveAndReimport();
+                }
+            }
+        }
+
+        static AnimationClip Clip(string name)
+        {
+            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(ClipSource))
+                if (o is AnimationClip c && c.name == name) return c;
+            Debug.LogError("Missing clip " + name);
+            return null;
+        }
+
+        static UnityEditor.Animations.AnimatorController StudentController()
+        {
+            return UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPathWithClip($"{Gen}/Student.controller", Clip("sit"));
+        }
+
+        static UnityEditor.Animations.AnimatorController TeacherController()
+        {
+            var ctrl = UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPath($"{Gen}/Teacher.controller");
+            ctrl.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("Working", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Hit", AnimatorControllerParameterType.Trigger);
+            var sm = ctrl.layers[0].stateMachine;
+            var idle = sm.AddState("Idle"); idle.motion = Clip("idle");
+            var walk = sm.AddState("Walk"); walk.motion = Clip("walk");
+            var work = sm.AddState("Work"); work.motion = Clip("interact-right");
+            var hit = sm.AddState("Hit"); hit.motion = Clip("attack-melee-right");
+            sm.defaultState = idle;
+            void T(UnityEditor.Animations.AnimatorState a, UnityEditor.Animations.AnimatorState b, UnityEditor.Animations.AnimatorConditionMode mode, float threshold, string param)
+            {
+                var t = a.AddTransition(b);
+                t.hasExitTime = false;
+                t.duration = 0.15f;
+                t.AddCondition(mode, threshold, param);
+            }
+            T(idle, walk, UnityEditor.Animations.AnimatorConditionMode.Greater, 0.1f, "Speed");
+            T(walk, idle, UnityEditor.Animations.AnimatorConditionMode.Less, 0.1f, "Speed");
+            T(idle, work, UnityEditor.Animations.AnimatorConditionMode.If, 0f, "Working");
+            T(work, idle, UnityEditor.Animations.AnimatorConditionMode.IfNot, 0f, "Working");
+            var toHit = sm.AddAnyStateTransition(hit);
+            toHit.hasExitTime = false;
+            toHit.duration = 0.05f;
+            toHit.canTransitionToSelf = false;
+            toHit.AddCondition(UnityEditor.Animations.AnimatorConditionMode.If, 0f, "Hit");
+            var back = hit.AddTransition(idle);
+            back.hasExitTime = true;
+            back.exitTime = 0.9f;
+            back.duration = 0.1f;
+            return ctrl;
+        }
+
+        static GameObject Character(string name, string model, float height, RuntimeAnimatorController controller, CharacterStyle style)
+        {
+            // Kenney Mini Characters (CC0), scaled to the wanted height and animated with the pack's own clips.
+            // Legs are cut off at build time for the Gorilla Tag look; the rig and animations stay the same.
+            var root = new GameObject(name);
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(MiniChars + "character-" + model + ".fbx");
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(asset, root.transform);
+            instance.name = "Model";
+            float modelHeight = MeasureHeight(instance);
+            instance.transform.localScale = Vector3.one * (height / Mathf.Max(modelHeight, 0.01f));
+            var animator = instance.GetComponent<Animator>();
+            if (animator == null) animator = instance.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+            var remove = new List<string> { "leg-left", "leg-right" };
+            if (style.armless) { remove.Add("arm-left"); remove.Add("arm-right"); }
+            foreach (var smr in instance.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                smr.shadowCastingMode = ShadowCastingMode.Off;
+                if (smr.name.StartsWith("body")) smr.sharedMesh = StrippedMesh(smr, remove.ToArray(), model + (style.armless ? "_torso" : "_legless"));
+            }
+
+            if (style.backpack) AttachBackpack(instance.transform, root.transform);
+            if (style.ruler) AttachRuler(instance.transform, root.transform);
+
+            if (style.collider)
+            {
+                var col = root.AddComponent<CapsuleCollider>(); // the teacher's ruler hits this
+                col.radius = 0.3f;
+                col.height = height;
+                col.center = new Vector3(0f, height / 2f, 0f);
+                SetLayerRecursive(root, NpcLayer);
+            }
+            return root;
+        }
+
+        /// <summary>Copy of a skinned mesh without the triangles that mostly follow the given bones.</summary>
+        static Mesh StrippedMesh(SkinnedMeshRenderer smr, string[] removeBones, string assetName)
+        {
+            if (StrippedMeshes.TryGetValue(assetName, out var cached)) return cached;
+            var src = smr.sharedMesh;
+            var removeIndex = new HashSet<int>();
+            for (int i = 0; i < smr.bones.Length; i++)
+                if (smr.bones[i] != null && System.Array.IndexOf(removeBones, smr.bones[i].name) >= 0) removeIndex.Add(i);
+
+            var weights = src.boneWeights;
+            var drop = new bool[src.vertexCount];
+            for (int v = 0; v < weights.Length; v++)
+            {
+                var bw = weights[v];
+                float w = 0f;
+                if (removeIndex.Contains(bw.boneIndex0)) w += bw.weight0;
+                if (removeIndex.Contains(bw.boneIndex1)) w += bw.weight1;
+                if (removeIndex.Contains(bw.boneIndex2)) w += bw.weight2;
+                if (removeIndex.Contains(bw.boneIndex3)) w += bw.weight3;
+                drop[v] = w > 0.5f;
+            }
+
+            var mesh = Object.Instantiate(src);
+            mesh.name = assetName;
+            for (int sub = 0; sub < src.subMeshCount; sub++)
+            {
+                var tris = src.GetTriangles(sub);
+                var kept = new List<int>(tris.Length);
+                for (int t = 0; t < tris.Length; t += 3)
+                    if (!drop[tris[t]] && !drop[tris[t + 1]] && !drop[tris[t + 2]])
+                    { kept.Add(tris[t]); kept.Add(tris[t + 1]); kept.Add(tris[t + 2]); }
+                mesh.SetTriangles(kept, sub);
+            }
+            string path = $"{Gen}/Meshes/{assetName}.asset";
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(mesh, path);
+            StrippedMeshes[assetName] = mesh;
+            return mesh;
+        }
+
+        static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+            {
+                var r = FindDeep(c, name);
+                if (r != null) return r;
+            }
+            return null;
+        }
+
+        /// <summary>World-space points of the posed body mesh that follow a bone.</summary>
+        static List<Vector3> BonePoints(Transform instance, string bone)
+        {
+            var points = new List<Vector3>();
+            foreach (var smr in instance.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                int index = System.Array.FindIndex(smr.bones, b => b != null && b.name == bone);
+                if (index < 0) continue;
+                var baked = new Mesh();
+                smr.BakeMesh(baked, true);
+                var verts = baked.vertices;
+                var weights = smr.sharedMesh.boneWeights;
+                for (int v = 0; v < verts.Length && v < weights.Length; v++)
+                    if ((weights[v].boneIndex0 == index && weights[v].weight0 > 0.5f)) points.Add(smr.transform.TransformPoint(verts[v]));
+                Object.DestroyImmediate(baked);
+            }
+            return points;
+        }
+
+        static void AttachBackpack(Transform instance, Transform root)
+        {
+            var torso = FindDeep(instance, "torso");
+            var torsoPoints = BonePoints(instance, "torso");
+            if (torso == null || torsoPoints.Count == 0) { Debug.LogWarning("No torso for backpack on " + root.name); return; }
+
+            float minY = float.MaxValue, maxY = float.MinValue, back = float.MaxValue;
+            foreach (var p in torsoPoints)
+            {
+                minY = Mathf.Min(minY, p.y);
+                maxY = Mathf.Max(maxY, p.y);
+                back = Mathf.Min(back, Vector3.Dot(p - root.position, root.forward));
+            }
+            float torsoHeight = maxY - minY;
+
+            var holder = new GameObject("Backpack").transform;
+            holder.SetParent(root, false);
+            holder.localRotation = Quaternion.identity;
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(BackpackModel);
+            var bp = (GameObject)PrefabUtility.InstantiatePrefab(asset, holder);
+            bp.transform.localRotation = Quaternion.Euler(0f, BackpackYaw, 0f);
+            bp.transform.localScale = Vector3.one;
+            var lb = LocalBounds(holder);
+            float s = torsoHeight * 1.25f / Mathf.Max(lb.size.y, 0.0001f);
+            bp.transform.localScale = Vector3.one * s;
+            lb = LocalBounds(holder);
+            // Sit against the back, bottom a little above the bottom of the torso.
+            bp.transform.localPosition = new Vector3(-lb.center.x, -lb.min.y, -lb.max.z + lb.size.z * 0.25f);
+            holder.position = new Vector3(root.position.x, minY, root.position.z) + root.forward * (back + torsoHeight * 0.2f);
+            foreach (var r in bp.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            holder.SetParent(torso, true); // moves with the body when it bobs or animates
+        }
+
+        static void AttachRuler(Transform instance, Transform root)
+        {
+            var arm = FindDeep(instance, "arm-right");
+            var armPoints = BonePoints(instance, "arm-right");
+            if (arm == null || armPoints.Count == 0) { Debug.LogWarning("No arm for ruler on " + root.name); return; }
+            // The hand is the arm vertex farthest from the shoulder.
+            Vector3 hand = arm.position;
+            float best = 0f;
+            foreach (var p in armPoints)
+            {
+                float d = (p - arm.position).sqrMagnitude;
+                if (d > best) { best = d; hand = p; }
+            }
+            var ruler = AlongZ(RulerModel, root, "Ruler", 0.6f, Vector3.zero, Quaternion.identity, Quaternion.Euler(0f, -90f, 0f));
+            ruler.transform.position = hand;
+            ruler.transform.rotation = Quaternion.LookRotation(root.forward + Vector3.down * 0.3f, Vector3.up);
+            ruler.transform.SetParent(arm, true);
+        }
+
+        /// <summary>A model placed under a holder whose +Z runs along the model's long side, from 0 to <paramref name="length"/>.</summary>
+        static GameObject AlongZ(string modelPath, Transform parent, string name, float length, Vector3 localPosition, Quaternion localRotation, Quaternion modelRotation)
+        {
+            var holder = new GameObject(name);
+            holder.transform.SetParent(parent, false);
+            holder.transform.localPosition = localPosition;
+            holder.transform.localRotation = localRotation;
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(asset, holder.transform);
+            model.name = "Model";
+            model.transform.localRotation = modelRotation;
+            model.transform.localScale = Vector3.one;
+            var lb = LocalBounds(holder.transform);
+            float s = length / Mathf.Max(lb.size.z, 0.0001f);
+            model.transform.localScale = Vector3.one * s;
+            lb = LocalBounds(holder.transform);
+            model.transform.localPosition = new Vector3(-lb.center.x, -lb.center.y, -lb.min.z);
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            {
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                if (modelPath == RulerModel) r.sharedMaterial = Mat("Ruler", new Color(0.86f, 0.66f, 0.38f));
+            }
+            return holder;
+        }
+
+        static float MeasureHeight(GameObject instance)
+        {
+            var idle = Clip("idle");
+            if (idle != null) idle.SampleAnimation(instance, 0f);
+            float min = float.MaxValue, max = float.MinValue;
+            foreach (var smr in instance.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var baked = new Mesh();
+                smr.BakeMesh(baked, true);
+                foreach (var v in baked.vertices)
+                {
+                    float y = smr.transform.TransformPoint(v).y;
+                    min = Mathf.Min(min, y); max = Mathf.Max(max, y);
+                }
+                Object.DestroyImmediate(baked);
+            }
+            return max > min ? max - min : 1f;
+        }
+
+        static float HeadCenterHeight(GameObject instance, Transform root)
+        {
+            float min = float.MaxValue, max = float.MinValue;
+            foreach (var smr in instance.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (!smr.name.StartsWith("head")) continue;
+                var baked = new Mesh();
+                smr.BakeMesh(baked, true);
+                foreach (var v in baked.vertices)
+                {
+                    float y = smr.transform.TransformPoint(v).y - root.position.y;
+                    min = Mathf.Min(min, y); max = Mathf.Max(max, y);
+                }
+                Object.DestroyImmediate(baked);
+            }
+            return max > min ? (min + max) * 0.5f : 1.3f;
+        }
+
+        // ---------- furniture (Kenney Furniture Kit, CC0) ----------
+
+        enum FitAxis { Height, Width, Longest }
+
+        static GameObject Model(string file, Transform parent, Vector3 position, float yaw, float size, FitAxis fit = FitAxis.Height, bool collider = true) =>
+            PlaceModel(Kenney + file + ".fbx", parent, position, yaw, size, fit, collider);
+
+        static GameObject PlaceModel(string path, Transform parent, Vector3 position, float yaw, float size, FitAxis fit, bool collider)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (asset == null) { Debug.LogError("Missing model " + path); return null; }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
+            go.transform.rotation = parent.rotation * Quaternion.Euler(0f, yaw, 0f);
+            go.transform.localScale = Vector3.one;
+
+            var lb = LocalBounds(go.transform);
+            float along = fit == FitAxis.Height ? lb.size.y : fit == FitAxis.Width ? lb.size.x : Mathf.Max(lb.size.x, Mathf.Max(lb.size.y, lb.size.z));
+            float s = size / Mathf.Max(along, 0.0001f);
+            go.transform.localScale = Vector3.one * s;
+            Vector3 c = go.transform.rotation * new Vector3(lb.center.x, 0f, lb.center.z) * s;
+            go.transform.position = new Vector3(position.x - c.x, position.y - lb.min.y * s, position.z - c.z);
+
+            if (collider)
+            {
+                var box = go.AddComponent<BoxCollider>();
+                box.center = lb.center;
+                box.size = lb.size;
+                // Furniture blocks the teacher but is never walked on (chairs are low enough to count as a step).
+                var modifier = go.AddComponent<NavMeshModifier>();
+                modifier.overrideArea = true;
+                modifier.area = 1; // Not Walkable
+            }
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+            return go;
+        }
+
+        static float WorldTop(GameObject go)
+        {
+            float top = float.MinValue;
+            foreach (var r in go.GetComponentsInChildren<Renderer>()) top = Mathf.Max(top, r.bounds.max.y);
+            return top;
+        }
+
+        static Bounds LocalBounds(Transform root)
+        {
+            var bounds = new Bounds();
+            bool first = true;
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>())
+            {
+                var mb = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3(
+                        (i & 1) == 0 ? mb.min.x : mb.max.x,
+                        (i & 2) == 0 ? mb.min.y : mb.max.y,
+                        (i & 4) == 0 ? mb.min.z : mb.max.z);
+                    var p = root.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                    if (first) { bounds = new Bounds(p, Vector3.zero); first = false; }
+                    else bounds.Encapsulate(p);
+                }
+            }
+            return bounds;
+        }
+
+        static GameObject Prim(PrimitiveType type, string name, Transform parent, Vector3 localPosition, Vector3 localScale, Material material)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            if (parent != null) go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.transform.localScale = localScale;
+            var r = go.GetComponent<Renderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            return go;
+        }
+
+        static TextMeshPro Text(string name, Transform parent, Vector3 localPosition, string content, float fontSize, Vector2 area)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            var tmp = go.AddComponent<TextMeshPro>();
+            tmp.font = Font();
+            tmp.text = content;
+            tmp.fontSize = fontSize;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.textWrappingMode = TextWrappingModes.Normal;
+            tmp.rectTransform.sizeDelta = area;
+            tmp.color = Color.white;
+            tmp.sortingOrder = 5; // after panels, sprites and gas clouds
+            return tmp;
+        }
+
+        static void SetLayerRecursive(GameObject go, int layer)
+        {
+            go.layer = layer;
+            foreach (Transform child in go.transform) SetLayerRecursive(child.gameObject, layer);
+        }
+    }
+}

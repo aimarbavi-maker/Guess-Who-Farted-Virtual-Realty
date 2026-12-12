@@ -1,0 +1,51 @@
+Ruler.fbx  - "Ruler" by Poly by Google, CC-BY 3.0 (https://creativecommons.org/licenses/by/3.0/), via https://poly.pizza/m/3CqPcG3ATQs
+Folder.fbx - "Folder" by reyshapes, CC0 1.0, via https://poly.pizza/m/emdPCRNhTX
+Converted from GLB to FBX in Blender (scale and pivot normalised, no other changes).
+
+Added in v4 (downloaded from poly.pizza, converted GLB -> FBX in Blender, originals in Source~):
+- SprayBottle.fbx: "Spray Bottle" by J-Toastie, CC-BY 3.0. https://poly.pizza/m/uQ6VGKpkWm
+- Chalkboard.fbx: "Blackboard" by jeremy, CC-BY 3.0. https://poly.pizza/m/duhtFXbJCfc
+- WallClock.fbx: "Clock" by jeremy, CC-BY 3.0. https://poly.pizza/m/31XZ7p2-c1q
+- Globe.fbx: "Globe" by jeremy, CC-BY 3.0. https://poly.pizza/m/2445qv4neDQ
+- BookStack.fbx: "Book Stack" by Danni Bittman, CC-BY 3.0. https://poly.pizza/m/1WggoIFq8tx
+- Apple.fbx: "Apple" by jeremy, CC-BY 3.0. https://poly.pizza/m/4tOmpD9-xsV
+- Corkboard.fbx: "Wall Corkboard" by CreativeTrio, CC0. https://poly.pizza/m/U8yQZ9l0HZ
+- Books.fbx: "books" by Tiff Eidmann, CC-BY 3.0. https://poly.pizza/m/fkPRnm8iSXI
+
+Player character (version 5)
+- Characters/Gorilla.fbx: "Yeti" by Quaternius, CC0 1.0. https://poly.pizza/m/ceRHrn8HHE
+  Recoloured as a gorilla (black fur, dark grey skin), only the Idle animation kept.
+
+Locker cosmetics (version 5), in Cosmetics/
+- tophat_jeremy.fbx: "Top hat" by jeremy, CC-BY 3.0. https://poly.pizza/m/e5kV1Y_cZJt
+- cowboy_google.fbx: "Cowboy hat" by Poly by Google, CC-BY 3.0. https://poly.pizza/m/aWzUlZtGLC0
+- crown.fbx: "Crown" by Quaternius, CC0 1.0. https://poly.pizza/m/i0PZVuVlYv
+- cap_google.fbx: "Baseball cap" by Poly by Google, CC-BY 3.0. https://poly.pizza/m/aaC5GgcWEhM
+- propeller.fbx: "Propeller hat" by jeremy, CC-BY 3.0. https://poly.pizza/m/0vAOG_PcdNb
+- santa.fbx: "Santa Hat" by Joe Dorman, CC-BY 3.0. https://poly.pizza/m/3QKT0IHKALm
+- viking.fbx: "Viking Helmet" by Michael Fuchs, CC-BY 3.0. https://poly.pizza/m/apPuLbVJ4N5
+- wizard.fbx: "Wizard hat" by Poly by Google, CC-BY 3.0. https://poly.pizza/m/7VVumyY7L_u
+- beanie.fbx: "Beanie" by J-Toastie, CC-BY 3.0. https://poly.pizza/m/WEGNXQAOfy
+- headphones_toastie.fbx: "Headphones" by J-Toastie, CC-BY 3.0. https://poly.pizza/m/EwlPidEswV
+- sunglasses_jeremy.fbx: "Sunglasses" by jeremy, CC-BY 3.0. https://poly.pizza/m/dCm3NXrMtSr
+- heartglasses.fbx: "Heart Glasses" by J-Toastie, CC-BY 3.0. https://poly.pizza/m/6B6ijFF01X
+- partyglasses.fbx: "Party Glasses" by iPoly3D, CC0 1.0. https://poly.pizza/m/tPrk0HHagr
+- pixelsunglasses.fbx: "Pixel Sunglasses" by TRASH - TANUKI, CC-BY 3.0. https://poly.pizza/m/8blN2D2T1Hk
+- backpack_jeremy.fbx: "Backpack" by jeremy, CC-BY 3.0. https://poly.pizza/m/cJFKpOZzl8s
+- backpack_alex.fbx: "Backpack" by Alex Safayan, CC-BY 3.0. https://poly.pizza/m/5UQVd1Agl11
+- backpack_q1.fbx: "Backpack" by Quaternius, CC0 1.0. https://poly.pizza/m/vF7TuXCPDH
+- backpack_toastie.fbx: "Backpack" by J-Toastie, CC-BY 3.0. https://poly.pizza/m/uRRsiIZKHG
+- bowtie.fbx: "Bowtie" by jeremy, CC-BY 3.0. https://poly.pizza/m/fQGdyazJ-2m
+
+--- Version 6: school supplies and windows (poly.pizza) ---
+pencil_jeremy.fbx      "Pencil" by jeremy, CC-BY 3.0, https://poly.pizza/m/5R0mBgid5-k
+eraser_jarlan.fbx      "White Eraser" by Jarlan Perez, CC-BY 3.0, https://poly.pizza/m/fzDp9g3m6bm
+notebook_jeremy.fbx    "Notebook" by jeremy, CC-BY 3.0, https://poly.pizza/m/9Ptsg_xZt6B
+crayons_google.fbx     "Crayons" by Poly by Google, CC-BY 3.0, https://poly.pizza/m/6OwmHI56znP
+sharpener_jeremy.fbx   "Pencil sharpener" by jeremy, CC-BY 3.0, https://poly.pizza/m/9s3K7Tpjfb8
+trash_zoe.fbx          "Trash Can" by Zoe XR, CC-BY 3.0, https://poly.pizza/m/3n-T6f35rdm
+window_justin.fbx      "Window" by Justin Randall, CC-BY 3.0, https://poly.pizza/m/dwBpM-aSA_t
+calculator_google.fbx  "Calculator" by Poly by Google, CC-BY 3.0, https://poly.pizza/m/daOxDIZantk
+paper_ball.fbx         made for this game in Blender (crumpled paper ball)
+Characters/Gorilla.fbx and GorillaTeacher.fbx: Quaternius "Yeti" (CC0), recoloured, arms thinned (teacher: longer arms) in Blender.
+tree_q.fbx             "Tree" by Quaternius, CC0, https://poly.pizza/m/b0boebSV1r

@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa97961e56475974c8b2b7dd9e29e4d9, type: 3}
+  m_Name: SoundBank
+  m_EditorClassIdentifier: Assembly-CSharp::GuessWhoFarted.SoundBank
+  farts:
+  - {fileID: 8300000, guid: 70d65d7dc7197e246be0f80dde6f620c, type: 3}
+  - {fileID: 8300000, guid: c19d256fdb3d8a4478fb9f074da80268, type: 3}
+  - {fileID: 8300000, guid: a53ed01221936824cbe6e7a7e99d17a5, type: 3}
+  - {fileID: 8300000, guid: ab96d831cc2d0cd4b99169a469859b05, type: 3}
+  - {fileID: 8300000, guid: c57010e51db8bc6478fe132a95be9021, type: 3}
+  - {fileID: 8300000, guid: 7bd04ee8cf74eee46b8e353b2ccfa4ad, type: 3}
+  - {fileID: 8300000, guid: 6d362021c20e6ca4aa50ead8749714d9, type: 3}
+  - {fileID: 8300000, guid: a02ab5d0c358a064690dd05398fd6363, type: 3}
+  - {fileID: 8300000, guid: a886fbe312ba77440803012b40b10859, type: 3}
+  - {fileID: 8300000, guid: 28ce6937f0d5a1f488db28f4ae89441f, type: 3}
+  - {fileID: 8300000, guid: 8ffdab3b8eaa844479fe9d38e4b587a2, type: 3}
+  - {fileID: 8300000, guid: bb25c239808e8134aabcb5264f8ad732, type: 3}
+  - {fileID: 8300000, guid: 48713ef7e1f984a45bd0ef9ef2cd3bf6, type: 3}
+  - {fileID: 8300000, guid: 4f0b8284cd805db4a99d15b0e8ce4dc2, type: 3}
+  coughs:
+  - {fileID: 8300000, guid: b245061bf3909f146ab5b3bfb7c969fe, type: 3}
+  - {fileID: 8300000, guid: c2bc3355c243a074c958fc32378e4489, type: 3}
+  - {fileID: 8300000, guid: 4a3c3cf900d93dd4d9189097383dc660, type: 3}
+  rulerHits:
+  - {fileID: 8300000, guid: f25e6c6c491cd954db565d5e3f8b54dc, type: 3}
+  - {fileID: 8300000, guid: 4fad253c9091e414c8b5e36cd1370099, type: 3}
+  - {fileID: 8300000, guid: fc6b26c1aed26bc43838e7b699f967b3, type: 3}
+  - {fileID: 8300000, guid: 7c57388508350564f9bccc2f9b868a4f, type: 3}
+  spray: {fileID: 8300000, guid: 4b052832b70732e418c8d45757c018d3, type: 3}
+  click: {fileID: 8300000, guid: 6aa120ea808b2a8418610124410e7b98, type: 3}
+  correct: {fileID: 8300000, guid: d412315bb0e0ce94896de1dc9467b16f, type: 3}
+  wrong: {fileID: 8300000, guid: 999d4871a1b6c9f4e9bbd82841967ca6, type: 3}
+  bell: {fileID: 8300000, guid: 1f3d3a14e27729e43800eba721efe0e8, type: 3}
+  window: {fileID: 8300000, guid: 06f1f4246375f1e42aa9c3204e9aed4d, type: 3}
+  deskSlap: {fileID: 8300000, guid: 660d32a38f087f14da88e98fde8e635b, type: 3}
