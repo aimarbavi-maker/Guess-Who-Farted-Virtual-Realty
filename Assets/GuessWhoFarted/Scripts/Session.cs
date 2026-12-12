@@ -23,6 +23,8 @@ namespace GuessWhoFarted
         public static bool ThirdPerson;
         /// <summary>Test menu: how far behind you the third person view is, in metres.</summary>
         public static float ThirdPersonDistance = 1.8f;
+        /// <summary>Test menu: the triggers shoot webs to swing on.</summary>
+        public static bool WebSwing;
 
         /// <summary>Text of the last match result, shown in the lobby.</summary>
         public static string LastResult = "";

@@ -309,5 +309,67 @@ namespace GuessWhoFarted.EditorTools
             hc.mount = mount;
             NotStatic(root);
         }
+        /// <summary>
+        /// Wardrobe (Quaternius, public domain) whose doors open when you touch them, with a stink bomb
+        /// inside (flask by CreativeTechLab, CC-BY) that you can grab and throw to confuse the teacher.
+        /// </summary>
+        static void BuildStinkWardrobe(Transform env, Vector3 position, float yaw, float height)
+        {
+            const string wardrobePath = "Assets/ThirdParty/PolyPizza/V11/wardrobe_q.fbx";
+            // Its mesh collider is also used for the teacher's walk map, which needs to read the mesh.
+            if (AssetImporter.GetAtPath(wardrobePath) is ModelImporter mi && !mi.isReadable) { mi.isReadable = true; mi.SaveAndReimport(); }
+            var wardrobe = PlaceModel(wardrobePath, env, position, yaw, height, FitAxis.Height, false);
+            if (wardrobe == null) return;
+            wardrobe.name = "Stink Bomb Wardrobe";
+            NotStatic(wardrobe);
+            var body = FindDeep(wardrobe.transform, "Closet");
+            if (body != null && body.TryGetComponent<MeshFilter>(out var bodyMesh))
+                body.gameObject.AddComponent<MeshCollider>().sharedMesh = bodyMesh.sharedMesh;
+
+            foreach (var (name, sign) in new[] { ("Closet_LeftDoor", 1f), ("Closet_RightDoor", -1f) })
+            {
+                var door = FindDeep(wardrobe.transform, name);
+                if (door == null) { Debug.LogError("Wardrobe door missing: " + name); continue; }
+                var swing = door.gameObject.AddComponent<WardrobeDoor>();
+                swing.openAngle = 105f * sign;
+                // Touch area over the closed door (stays put while the door swings).
+                var b = WorldBounds(door.gameObject);
+                var touch = new GameObject(name + " Touch");
+                touch.transform.SetParent(env, true);
+                touch.transform.position = b.center;
+                touch.transform.localScale = b.size + Vector3.one * 0.04f;
+                var button = PokeButton(touch);
+                button.cooldown = 0.6f;
+                UnityEditor.Events.UnityEventTools.AddPersistentListener(button.onPressed, swing.Toggle);
+            }
+
+            // The bomb, standing on the wardrobe's floor.
+            var cloud = AssetDatabase.LoadAssetAtPath<GameObject>($"{Gen}/GasCloud.prefab");
+            var wb = WorldBounds(body != null ? body.gameObject : wardrobe);
+            Vector3 spot = new Vector3(wb.center.x, position.y + height * 0.13f, wb.center.z);
+            var bomb = PlaceModel("Assets/ThirdParty/PolyPizza/V11/stink_bomb.fbx", env, spot, 0f, 0.22f, FitAxis.Height, true);
+            if (bomb == null) return;
+            bomb.name = "Stink Bomb";
+            // Green liquid in a see-through glass (the imported glass came out solid white).
+            foreach (var r in bomb.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    mats[i] = mats[i] != null && mats[i].name.Contains("glass")
+                        ? Mat("StinkGlass", new Color(0.75f, 0.95f, 0.7f, 0.35f), true, 0.9f)
+                        : Mat("StinkLiquid", new Color(0.35f, 0.8f, 0.1f), false, 0.6f, true);
+                r.sharedMaterials = mats;
+            }
+            NotStatic(bomb);
+            var rb = bomb.AddComponent<Rigidbody>();
+            rb.mass = 0.2f;
+            rb.isKinematic = true; // waits in the wardrobe until grabbed
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            MakeGrabbable(bomb, false);
+            var stink = bomb.AddComponent<StinkBomb>();
+            stink.gasCloudPrefab = cloud != null ? cloud.GetComponent<GasCloud>() : null;
+            SetLayerRecursive(bomb, GrabLayer);
+        }
     }
 }

@@ -30,6 +30,9 @@ namespace GuessWhoFarted
         public HandButton cameraButton, cameraModeButton, fovButton;
         public TextMeshPro cameraLabel, cameraModeLabel, fovLabel;
         public SpriteRenderer cameraBackground;
+        public HandButton webButton;
+        public TextMeshPro webLabel;
+        public SpriteRenderer webBackground;
 
         [Header("Pages")]
         public GameObject[] mainPages;
@@ -82,6 +85,7 @@ namespace GuessWhoFarted
             if (sizeButton != null) sizeButton.onPressed.AddListener(NextSize);
             // "camera" buttons: your own view in third person, and how far back it is.
             if (cameraButton != null) cameraButton.onPressed.AddListener(() => { Session.ThirdPerson = !Session.ThirdPerson; Refresh(); });
+            if (webButton != null) webButton.onPressed.AddListener(() => { Session.WebSwing = !Session.WebSwing; Refresh(); });
             if (cameraModeButton != null) cameraModeButton.onPressed.AddListener(() =>
             {
                 int i = System.Array.IndexOf(Distances, Session.ThirdPersonDistance);
@@ -177,6 +181,8 @@ namespace GuessWhoFarted
             if (longArmsBackground != null) longArmsBackground.sprite = Session.LongArms ? onSprite : offSprite;
             if (cameraLabel != null) cameraLabel.text = "3rd person: " + (Session.ThirdPerson ? "ON" : "OFF");
             if (cameraBackground != null) cameraBackground.sprite = Session.ThirdPerson ? onSprite : offSprite;
+            if (webLabel != null) webLabel.text = "Web swing: " + (Session.WebSwing ? "ON" : "OFF");
+            if (webBackground != null) webBackground.sprite = Session.WebSwing ? onSprite : offSprite;
             string[] far = { "near", "middle", "far" };
             int d = Session.ThirdPersonDistance < 1.5f ? 0 : Session.ThirdPersonDistance < 2.5f ? 1 : 2;
             if (cameraModeLabel != null) cameraModeLabel.text = "3rd person distance: " + far[d];

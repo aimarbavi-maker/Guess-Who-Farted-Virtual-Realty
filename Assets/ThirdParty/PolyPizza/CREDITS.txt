@@ -69,3 +69,7 @@ Added in v9 (downloaded from poly.pizza, converted GLB -> FBX in Blender, origin
 - V9/tripod_q.fbx: "Tripod" by Quaternius, CC0. https://poly.pizza/m/sVTKUSz3m2
 - V9/vcam_jason.fbx: "Classic video camera" by Jason Toff, CC-BY 3.0. https://poly.pizza/m/4fIwIHGRsAn
 - V9/ruler_g2.fbx: "Ruler" by Poly by Google, CC-BY 3.0. https://poly.pizza/m/1zzYwVp-KDv
+
+Version 11 (V11 folder; originals in V11/Source~)
+- wardrobe_q.fbx: "Closet" by Quaternius, https://poly.pizza/m/BHEVb1DIuH (Public Domain / CC0). Doors split with hinge pivots.
+- stink_bomb.fbx: "Potion Green" by CreativeTechLab, https://poly.pizza/m/Rf3yt7NqwC (CC-BY 3.0), used as the stink bomb.

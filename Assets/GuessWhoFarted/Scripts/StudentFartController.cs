@@ -59,10 +59,12 @@ namespace GuessWhoFarted
         void Update()
         {
             var gm = GameManager.Instance;
-            bool canPlay = gm != null && gm.Result == MatchResult.None && (identity == null || !identity.IsOut);
+            // Also works in the lobby (no game running) to practise; there it adds no gas.
+            bool canPlay = (gm == null || gm.Result == MatchResult.None) && (identity == null || !identity.IsOut);
             if (!canPlay) { StopRoulette(); return; }
 
-            if (fartAction.action != null && fartAction.action.WasPressedThisFrame() && Ready && !spinning) StartCoroutine(Fart(gm));
+            // With web swing on, the right trigger shoots webs instead.
+            if (!Session.WebSwing && fartAction.action != null && fartAction.action.WasPressedThisFrame() && Ready && !spinning) StartCoroutine(Fart(gm));
 
             bool aPressed = coverAction.action != null && coverAction.action.WasPressedThisFrame();
             if (spinning)
@@ -102,7 +104,7 @@ namespace GuessWhoFarted
             StopRoulette();
             lastFartTime = Time.time;
             if (identity != null) identity.RegisterFart();
-            gm.AddMethane(methanePerFart);
+            if (gm != null) gm.AddMethane(methanePerFart);
             Vector3 seat = head.position + Vector3.down * 0.9f;
             if (gasCloudPrefab != null) Instantiate(gasCloudPrefab, seat, Quaternion.identity);
             BotStudent.NoteFart(seat);
@@ -157,7 +159,7 @@ namespace GuessWhoFarted
         {
             lastFartTime = Time.time;
             if (identity != null) identity.RegisterFart();
-            gm.AddMethane(methanePerFart);
+            if (gm != null) gm.AddMethane(methanePerFart);
 
             Vector3 seat = head.position + Vector3.down * 0.9f;
             if (gasCloudPrefab != null) Instantiate(gasCloudPrefab, seat, Quaternion.identity);

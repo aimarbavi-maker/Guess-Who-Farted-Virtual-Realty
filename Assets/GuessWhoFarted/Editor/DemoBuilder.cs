@@ -213,7 +213,7 @@ namespace GuessWhoFarted.EditorTools
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var emission = ps.emission;
             emission.rateOverTime = 5f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 22) });
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 10) });
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Sphere;
             shape.radius = 0.5f;
@@ -229,7 +229,8 @@ namespace GuessWhoFarted.EditorTools
             var gradient = new Gradient();
             gradient.SetKeys(
                 new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.1f), new GradientAlphaKey(0.8f, 0.7f), new GradientAlphaKey(0f, 1f) });
+                // Barely there (esti: the fart should hardly be seen).
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.1f, 0.1f), new GradientAlphaKey(0.07f, 0.7f), new GradientAlphaKey(0f, 1f) });
             col.color = gradient;
             var size = ps.sizeOverLifetime;
             size.enabled = true;
@@ -323,16 +324,15 @@ namespace GuessWhoFarted.EditorTools
             player.rightHandFollower = rightFollower;
             player.leftHandTransform = left.transform;
             player.rightHandTransform = right.transform;
-            // Livelier than the original values (esti: "slow, stuck to the floor like gum"):
-            // jumps start sooner, go further and higher, and the hands let go of surfaces more easily.
-            player.velocityHistorySize = 6;
+            // Same values as up to version 8 (esti preferred them over the faster v9/v10 tuning).
+            player.velocityHistorySize = 8;
             player.maxArmLength = 1.5f;
             player.unStickDistance = 1f;
-            player.velocityLimit = 0.3f;
-            player.maxJumpSpeed = 7.8f;
-            player.jumpMultiplier = 1.32f;
+            player.velocityLimit = 0.4f;
+            player.maxJumpSpeed = 6.5f;
+            player.jumpMultiplier = 1.1f;
             player.minimumRaycastDistance = 0.05f;
-            player.defaultSlideFactor = 0.06f;
+            player.defaultSlideFactor = 0.03f;
             player.defaultPrecision = 0.995f;
             player.locomotionEnabledLayers = 1 << 0; // Default layer only
 
@@ -360,6 +360,12 @@ namespace GuessWhoFarted.EditorTools
             teacher.rulerLength = 0.45f;
             teacher.npcLayers = 1 << NpcLayer;
 
+
+            // Test menu: webs from the triggers to swing on (R2 right hand, L2 left hand).
+            var web = rig.AddComponent<WebSwing>();
+            web.rightAction = Action("Web Right", InputActionType.Value, "<XRController>{RightHand}/{Trigger}");
+            web.leftAction = Action("Web Left", InputActionType.Value, "<XRController>{LeftHand}/{Trigger}");
+            web.lineMaterial = Mat("Web", new Color(0.95f, 0.95f, 0.95f));
 
             rig.AddComponent<HandSlapNoise>();
             rig.AddComponent<XRPerformance>();
@@ -460,8 +466,10 @@ namespace GuessWhoFarted.EditorTools
             // Straight above the gorilla hand (not the controller), facing your eyes, so the hand and arm don't cover it.
             panel.transform.localPosition = new Vector3(0f, 0.3f, 0.08f);
             var face = panel.AddComponent<FaceHead>();
+            // On the gorilla hand and turning with it: straight and facing you with the controller held straight.
             face.anchor = leftHand;
-            face.above = 0.3f;
+            face.turnWithHand = true;
+            face.handOffset = new Vector3(0f, 0.34f, 0.1f);
 
             // See-through rounded panel with a header (Kenney UI Pack)
             Panel(panel.transform, "Backing", new Vector3(0f, -0.035f, 0.01f), new Vector2(0.34f, 0.56f), PanelSprite, PanelColor, 0.03f);
@@ -509,7 +517,8 @@ namespace GuessWhoFarted.EditorTools
             menu.cameraButton = MenuButton(page2, y, "3rd person", "red", out menu.cameraLabel, out menu.cameraBackground);
             var page3 = Page("Page 3");
             y = 0.12f;
-            menu.cameraModeButton = MenuButton(page3, y, "3rd person distance", "blue", out menu.cameraModeLabel, out _);
+            menu.cameraModeButton = MenuButton(page3, y, "3rd person distance", "blue", out menu.cameraModeLabel, out _); y -= step;
+            menu.webButton = MenuButton(page3, y, "Web swing", "red", out menu.webLabel, out menu.webBackground);
             menu.mainPages = new[] { page1.gameObject, page2.gameObject, page3.gameObject };
             float arrowsY = 0.12f - step * 5.3f;
             menu.prevPageButton = MenuButton(main, arrowsY, "<", "yellow", out var prevLabel, out _, -0.11f, 0.07f);
@@ -540,7 +549,8 @@ namespace GuessWhoFarted.EditorTools
             // Floats just above the gorilla's right hand, facing your eyes (not tied to how the controller is turned).
             var face = root.AddComponent<FaceHead>();
             face.anchor = rightController;
-            face.above = 0.15f;
+            face.turnWithHand = true;
+            face.handOffset = new Vector3(0f, 0.09f, 0.06f);
 
             string matPath = $"{Gen}/M_Roulette.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
@@ -849,6 +859,7 @@ namespace GuessWhoFarted.EditorTools
             Model("pottedPlant", env, new Vector3(W / 2f - 0.6f, 0f, -D / 2f + 0.6f), 0f, 1.1f);
             Model("pottedPlant", env, new Vector3(-W / 2f + 0.6f, 0f, -D / 2f + 0.6f), 0f, 1.1f);
             Model("coatRackStanding", env, new Vector3(W / 2f - 0.7f, 0f, D / 2f - 0.6f), 0f, 1.8f);
+            BuildStinkWardrobe(env, new Vector3(W / 2f - 0.32f, 0f, 4.6f), -90f, 1.7f);
             foreach (float lx in new[] { -4.5f, 0f, 4.5f })
                 foreach (float lz in new[] { -3f, 2.5f })
                     PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 0.8f, lz), 0f, 0.8f, FitAxis.Height, false);

@@ -14,6 +14,10 @@ namespace GuessWhoFarted
         public float above = 0.3f;
         [Tooltip("How far towards the eyes from the anchor, in metres (scaled with the player).")]
         public float towardsHead = 0f;
+        [Tooltip("Turn with the hand (fixed to it, straight and facing you when the controller is held straight) instead of always turning to the eyes.")]
+        public bool turnWithHand;
+        [Tooltip("With turnWithHand: offset from the hand in the hand's own space (x right, y up, z forward), in metres.")]
+        public Vector3 handOffset = new Vector3(0f, 0.12f, 0.08f);
 
         static Transform Eyes()
         {
@@ -24,6 +28,14 @@ namespace GuessWhoFarted
 
         void LateUpdate()
         {
+            if (turnWithHand && anchor != null)
+            {
+                // Rigidly on the hand: moves and turns with it, like holding a card.
+                float hs = anchor.lossyScale.y;
+                transform.rotation = anchor.rotation;
+                transform.position = anchor.position + anchor.rotation * handOffset * hs;
+                return;
+            }
             var eyes = Eyes();
             if (eyes == null) return;
             if (anchor != null)
