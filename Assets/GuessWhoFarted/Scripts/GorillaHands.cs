@@ -123,8 +123,10 @@ namespace GuessWhoFarted
             Vector3 forward = (h.index1.position - h.wrist.position).normalized;
             Vector3 thumbSide = (h.index1.position - h.pinky1.position).normalized;
             Vector3 back = h.isLeft ? Vector3.Cross(forward, thumbSide) : Vector3.Cross(thumbSide, forward);
-            var frame = Quaternion.LookRotation(forward, back);
-            back = frame * Vector3.up;
+            back = Quaternion.LookRotation(forward, back) * Vector3.up;
+            // Holding the controller straight, the thumb points up (like gripping a handle), so the
+            // thumb side of the hand lines up with the controller's up.
+            var frame = Quaternion.LookRotation(forward, Vector3.ProjectOnPlane(thumbSide, forward));
             h.roots = new[] { h.wrist };
             h.rootOffsets = new[] { Quaternion.Inverse(frame) * h.wrist.rotation };
             // Every joint of every finger bends a little, so the finger rolls up instead of turning like a stick.

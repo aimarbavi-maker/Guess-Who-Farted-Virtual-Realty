@@ -329,8 +329,8 @@ namespace GuessWhoFarted.EditorTools
             player.maxArmLength = 1.5f;
             player.unStickDistance = 1f;
             player.velocityLimit = 0.3f;
-            player.maxJumpSpeed = 8.5f;
-            player.jumpMultiplier = 1.45f;
+            player.maxJumpSpeed = 7.8f;
+            player.jumpMultiplier = 1.32f;
             player.minimumRaycastDistance = 0.05f;
             player.defaultSlideFactor = 0.06f;
             player.defaultPrecision = 0.995f;
@@ -350,7 +350,7 @@ namespace GuessWhoFarted.EditorTools
             fart.identity = identity;
             fart.coverAction = Action("Cover Fart", InputActionType.Button, "<XRController>{RightHand}/{PrimaryButton}");
             fart.coughAction = Action("Fake Cough", InputActionType.Button, "<XRController>{RightHand}/{SecondaryButton}");
-            BuildRoulette(fart, right.transform);
+            BuildRoulette(fart, rightFollower);
 
             // Teacher tool: a ruler on the belt (set up as a grabbable after the collider cleanup below).
             var ruler = AlongZ(RulerModel, rig.transform, "Ruler", 0.45f, Vector3.zero, Quaternion.identity, Quaternion.Euler(0f, -90f, 0f));
@@ -394,7 +394,7 @@ namespace GuessWhoFarted.EditorTools
             display.fartController = fart;
             display.identity = identity;
 
-            BuildModMenu(left.transform);
+            BuildModMenu(leftFollower);
 
             SetLayerRecursive(ruler, PlayerLayer);
             // Only the head and body may collide: the hands would otherwise climb on the wrist panel and menu.
@@ -457,9 +457,11 @@ namespace GuessWhoFarted.EditorTools
             menuRoot.transform.SetParent(leftHand, false);
             var panel = new GameObject("Panel");
             panel.transform.SetParent(menuRoot.transform, false);
-            // Well above the hand, so the gorilla's hand and arm don't cover it.
+            // Straight above the gorilla hand (not the controller), facing your eyes, so the hand and arm don't cover it.
             panel.transform.localPosition = new Vector3(0f, 0.3f, 0.08f);
-            panel.AddComponent<FaceHead>();
+            var face = panel.AddComponent<FaceHead>();
+            face.anchor = leftHand;
+            face.above = 0.3f;
 
             // See-through rounded panel with a header (Kenney UI Pack)
             Panel(panel.transform, "Backing", new Vector3(0f, -0.035f, 0.01f), new Vector2(0.34f, 0.56f), PanelSprite, PanelColor, 0.03f);
@@ -535,8 +537,10 @@ namespace GuessWhoFarted.EditorTools
         {
             var root = new GameObject("Cough Roulette");
             root.transform.SetParent(rightController, false);
-            root.transform.localPosition = new Vector3(0f, 0.06f, -0.19f); // further up the forearm than the wrist card
-            root.transform.localRotation = Quaternion.Euler(-20f, 0f, 0f); // tipped a little towards your eyes
+            // Floats just above the gorilla's right hand, facing your eyes (not tied to how the controller is turned).
+            var face = root.AddComponent<FaceHead>();
+            face.anchor = rightController;
+            face.above = 0.15f;
 
             string matPath = $"{Gen}/M_Roulette.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
@@ -550,26 +554,26 @@ namespace GuessWhoFarted.EditorTools
             disk.name = "Dial";
             Object.DestroyImmediate(disk.GetComponent<Collider>());
             disk.transform.SetParent(root.transform, false);
-            disk.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-            disk.transform.localScale = Vector3.one * 0.12f;
+            disk.transform.localScale = Vector3.one * 0.1f;
             var dr = disk.GetComponent<Renderer>();
             dr.sharedMaterial = mat;
             dr.shadowCastingMode = ShadowCastingMode.Off;
 
             var needle = new GameObject("Needle").transform;
             needle.SetParent(root.transform, false);
-            needle.localPosition = new Vector3(0f, 0.004f, 0f);
+            needle.localPosition = new Vector3(0f, 0f, -0.004f);
             var stick = GameObject.CreatePrimitive(PrimitiveType.Cube);
             stick.name = "Stick";
             Object.DestroyImmediate(stick.GetComponent<Collider>());
             stick.transform.SetParent(needle, false);
-            stick.transform.localPosition = new Vector3(0f, 0f, 0.025f);
-            stick.transform.localScale = new Vector3(0.006f, 0.004f, 0.05f);
+            stick.transform.localPosition = new Vector3(0f, 0.025f, 0f);
+            stick.transform.localScale = new Vector3(0.006f, 0.05f, 0.004f);
             stick.GetComponent<Renderer>().sharedMaterial = Mat("Needle", new Color(0.12f, 0.12f, 0.15f));
             var hub = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             hub.name = "Hub";
             Object.DestroyImmediate(hub.GetComponent<Collider>());
             hub.transform.SetParent(needle, false);
+            hub.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             hub.transform.localScale = new Vector3(0.014f, 0.003f, 0.014f);
             hub.GetComponent<Renderer>().sharedMaterial = Mat("Needle", new Color(0.12f, 0.12f, 0.15f));
 
@@ -1258,7 +1262,7 @@ namespace GuessWhoFarted.EditorTools
         }
 
         /// <summary>Copy of a skinned mesh without the triangles that mostly follow the given bones.</summary>
-        static Mesh StrippedMesh(SkinnedMeshRenderer smr, string[] removeBones, string assetName)
+        static Mesh StrippedMesh(SkinnedMeshRenderer smr, string[] removeBones, string assetName, bool? keepMajority = null)
         {
             if (StrippedMeshes.TryGetValue(assetName, out var cached)) return cached;
             var src = smr.sharedMesh;
@@ -1286,13 +1290,29 @@ namespace GuessWhoFarted.EditorTools
                 var tris = src.GetTriangles(sub);
                 var kept = new List<int>(tris.Length);
                 for (int t = 0; t < tris.Length; t += 3)
-                    if (!drop[tris[t]] && !drop[tris[t + 1]] && !drop[tris[t + 2]])
-                    { kept.Add(tris[t]); kept.Add(tris[t + 1]); kept.Add(tris[t + 2]); }
+                {
+                    int marked = (drop[tris[t]] ? 1 : 0) + (drop[tris[t + 1]] ? 1 : 0) + (drop[tris[t + 2]] ? 1 : 0);
+                    // Complementary partitions keep each face exactly once across both renderers.
+                    bool keep = keepMajority.HasValue ? (marked >= 2) == keepMajority.Value : marked == 0;
+                    if (keep)
+                    {
+                        kept.Add(tris[t]);
+                        kept.Add(tris[t + 1]);
+                        kept.Add(tris[t + 2]);
+                    }
+                }
                 mesh.SetTriangles(kept, sub);
             }
             string path = $"{Gen}/Meshes/{assetName}.asset";
-            AssetDatabase.DeleteAsset(path);
-            AssetDatabase.CreateAsset(mesh, path);
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing == null)
+                AssetDatabase.CreateAsset(mesh, path);
+            else
+            {
+                EditorUtility.CopySerialized(mesh, existing);
+                Object.DestroyImmediate(mesh);
+                mesh = existing;
+            }
             StrippedMeshes[assetName] = mesh;
             return mesh;
         }

@@ -54,7 +54,8 @@ namespace GuessWhoFarted.EditorTools
         {
             // Animation Rigging needs an Animator; this body has no animation of its own.
             string path = $"{Gen}/EstiGorilla.controller";
-            AssetDatabase.DeleteAsset(path);
+            var existing = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+            if (existing != null) return existing;
             var ctrl = AnimatorController.CreateAnimatorControllerAtPath(path);
             ctrl.layers[0].stateMachine.AddState("Still");
             return ctrl;
@@ -71,6 +72,8 @@ namespace GuessWhoFarted.EditorTools
             inst.transform.localScale = Vector3.one * EstiGorillaScale;
 
             var smr = inst.GetComponentInChildren<SkinnedMeshRenderer>();
+            var repairedSkin = RepairEstiSkin(smr);
+            smr.sharedMesh = repairedSkin;
             smr.shadowCastingMode = ShadowCastingMode.Off;
             smr.updateWhenOffscreen = true;
             var slots = new Material[smr.sharedMesh.subMeshCount];
@@ -128,8 +131,7 @@ namespace GuessWhoFarted.EditorTools
             Vector3 rootPos = root.transform.position;
 
             // The head becomes its own mesh, drawn only in mirrors (so it doesn't block your view).
-            var notHead = new List<string>();
-            foreach (var b in smr.bones) if (b != null && b.name != "Head") notHead.Add(b.name);
+            var headBones = new[] { "Head" };
             var headGo = new GameObject("GorillaHead") { layer = PlayerHeadLayer };
             headGo.transform.SetParent(smr.transform.parent, false);
             headGo.transform.localPosition = smr.transform.localPosition;
@@ -137,14 +139,15 @@ namespace GuessWhoFarted.EditorTools
             headGo.transform.localScale = smr.transform.localScale;
             var headSmr = headGo.AddComponent<SkinnedMeshRenderer>();
             string meshName = teacher ? "esti_gorilla_teacher" : "esti_gorilla";
-            headSmr.sharedMesh = StrippedMesh(smr, notHead.ToArray(), meshName + "_head");
+            headSmr.sharedMesh = StrippedMesh(smr, headBones, meshName + "_head", keepMajority: true);
             headSmr.bones = smr.bones;
             headSmr.rootBone = smr.rootBone;
             headSmr.sharedMaterials = smr.sharedMaterials;
             headSmr.localBounds = smr.localBounds;
             headSmr.updateWhenOffscreen = true;
             headSmr.shadowCastingMode = ShadowCastingMode.Off;
-            smr.sharedMesh = StrippedMesh(smr, new[] { "Head" }, meshName + "_body");
+            smr.sharedMesh = StrippedMesh(smr, headBones, meshName + "_body", keepMajority: false);
+            Object.DestroyImmediate(repairedSkin);
 
             var follow = root.AddComponent<AvatarBody>();
             follow.head = head;
@@ -193,6 +196,90 @@ namespace GuessWhoFarted.EditorTools
                 SetLayerRecursive(tie, PlayerLayer);
             }
             return root;
+        }
+
+        // The FBX assigns some torso and head vertices to finger bones. Rebind the body and
+        // arms in the mesh's rest coordinates (X is left/right, Z is height in this FBX).
+        static Mesh RepairEstiSkin(SkinnedMeshRenderer renderer)
+        {
+            var mesh = Object.Instantiate(renderer.sharedMesh);
+            var vertices = mesh.vertices;
+            var original = mesh.boneWeights;
+            var binds = mesh.bindposes;
+            var bones = renderer.bones;
+            int Bone(string name) => System.Array.FindIndex(bones, bone => bone.name == name);
+            Vector3 Joint(int index) => binds[index].inverse.MultiplyPoint3x4(Vector3.zero);
+            int torso = Bone("Torso"), head = Bone("Head");
+            int rightUpper = Bone("UpperArm.R"), leftUpper = Bone("UpperArm.L");
+            int rightLower = Bone("LowerArm.R"), leftLower = Bone("LowerArm.L");
+            int rightWrist = Bone("Wrist.R"), leftWrist = Bone("Wrist.L");
+            float center = Joint(torso).x;
+            var weights = new BoneWeight[vertices.Length];
+
+            for (int i = 0; i < vertices.Length; i++)
+            {
+                Vector3 vertex = vertices[i];
+                bool right = vertex.x >= center;
+                int upper = right ? rightUpper : leftUpper;
+                int lower = right ? rightLower : leftLower;
+                int wrist = right ? rightWrist : leftWrist;
+                float lateral = Mathf.Abs(vertex.x - center);
+                float shoulder = Mathf.Abs(Joint(upper).x - center);
+
+                if (vertex.z >= Joint(head).z && (lateral < shoulder || vertex.z > Joint(head).z + 0.0007f))
+                {
+                    weights[i] = BlendBones(head, head, 0f);
+                    continue;
+                }
+
+                float arm = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(shoulder * 0.8f, shoulder * 1.25f, lateral));
+                if (arm < 1f)
+                {
+                    weights[i] = BlendBones(torso, upper, arm);
+                    continue;
+                }
+                // Away from the torso, blend through the elbow and wrist. At the hand keep
+                // the imported finger assignment only if it belongs to this hand and is nearby.
+                float wristZ = Joint(wrist).z;
+                float elbowZ = Joint(lower).z;
+                if (vertex.z > elbowZ - 0.00055f)
+                {
+                    float blend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(elbowZ + 0.00055f, elbowZ - 0.00055f, vertex.z));
+                    weights[i] = BlendBones(upper, lower, blend);
+                    continue;
+                }
+
+                float wristBlend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(wristZ + 0.00045f, wristZ - 0.00045f, vertex.z));
+                int handBone = wrist;
+                if (vertex.z < wristZ - 0.00045f)
+                {
+                    int oldBone = original[i].boneIndex0;
+                    if (bones[oldBone].IsChildOf(bones[wrist]) && (vertex - Joint(oldBone)).sqrMagnitude < 0.0000014f)
+                        handBone = oldBone;
+                    else
+                    {
+                        float best = (vertex - Joint(wrist)).sqrMagnitude;
+                        for (int bone = 0; bone < bones.Length; bone++)
+                        {
+                            if (!bones[bone].IsChildOf(bones[wrist])) continue;
+                            float distance = (vertex - Joint(bone)).sqrMagnitude;
+                            if (distance >= best) continue;
+                            best = distance;
+                            handBone = bone;
+                        }
+                    }
+                }
+                weights[i] = BlendBones(lower, handBone, wristBlend);
+            }
+            mesh.boneWeights = weights;
+            return mesh;
+        }
+
+        static BoneWeight BlendBones(int first, int second, float blend)
+        {
+            return blend <= 0.5f
+                ? new BoneWeight { boneIndex0 = first, weight0 = 1f - blend, boneIndex1 = second, weight1 = blend }
+                : new BoneWeight { boneIndex0 = second, weight0 = blend, boneIndex1 = first, weight1 = 1f - blend };
         }
 
         static GorillaHands.Hand WristArmIK(Transform model, Transform ikRoot, string side, bool isLeft, Transform follow)

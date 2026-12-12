@@ -68,7 +68,7 @@ namespace GuessWhoFarted
             if (spinning)
             {
                 needleAngle = Mathf.Repeat(needleAngle + needleSpeed * 360f * Time.deltaTime, 360f);
-                if (needle != null) needle.localRotation = Quaternion.Euler(0f, needleAngle, 0f);
+                if (needle != null) needle.localRotation = Quaternion.Euler(0f, 0f, -needleAngle); // clockwise as you look at it
                 if (aPressed) CoveredFart(gm, OnRed());
                 else if (Time.time > spinEnd) CoveredFart(gm, false); // took too long: it slips out
             }
@@ -140,7 +140,7 @@ namespace GuessWhoFarted
                 {
                     float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
                     float r = Mathf.Sqrt(dx * dx + dy * dy);
-                    // Same angle convention as the needle (turning around local Y, 0 = forward/up on the dial).
+                    // Same angle convention as the needle (0 = up, clockwise as you look at the dial).
                     float a = Mathf.Repeat(Mathf.Atan2(dx, dy) * Mathf.Rad2Deg, 360f);
                     Color32 c;
                     if (r > 1f) c = new Color32(0, 0, 0, 0);
