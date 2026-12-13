@@ -13,6 +13,8 @@ namespace GuessWhoFarted
     public class DesktopPlayer : MonoBehaviour
     {
         public static bool Active { get; private set; }
+        /// <summary>Where the body collider sits under the head on the VR rig.</summary>
+        public static Vector3 BodyOffset { get; private set; }
 
         public float walkSpeed = 3f;
         public float jumpSpeed = 4.5f;
@@ -42,8 +44,9 @@ namespace GuessWhoFarted
             cam.localPosition = new Vector3(0f, 1f, 0f);
             // The body collider hangs under the head; keep it upright when you look up and down.
             var bodyCollider = locomotion.bodyCollider.transform;
+            BodyOffset = bodyCollider.localPosition;
             bodyCollider.SetParent(cam.parent, false);
-            bodyCollider.SetLocalPositionAndRotation(new Vector3(0f, 0.66f, -0.06f), Quaternion.identity);
+            bodyCollider.SetLocalPositionAndRotation(cam.localPosition + BodyOffset, Quaternion.identity);
 
             // Keyboard keys on the same actions the controllers use.
             var fart = GetComponent<StudentFartController>();

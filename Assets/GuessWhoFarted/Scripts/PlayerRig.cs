@@ -22,6 +22,8 @@ namespace GuessWhoFarted
         public float flyAcceleration = 2.5f;
         [Tooltip("How fast you slow down after letting go (lower = longer glide).")]
         public float flyGlide = 1.2f;
+        [Tooltip("How fast you slow down while your body slides on the floor with no hand touching (higher = less slide).")]
+        public float groundDrag = 4f;
 
         GorillaLocomotion.Player locomotion;
         Rigidbody body;
@@ -62,6 +64,12 @@ namespace GuessWhoFarted
             if (spot != null) Teleport(spot);
         }
 
+        bool Grounded()
+        {
+            var b = locomotion.bodyCollider.bounds;
+            return Physics.Raycast(b.center, Vector3.down, b.extents.y + 0.05f, locomotion.locomotionEnabledLayers, QueryTriggerInteraction.Ignore);
+        }
+
         public void Teleport(Transform spot)
         {
             body.linearVelocity = Vector3.zero;
@@ -93,6 +101,13 @@ namespace GuessWhoFarted
                 locomotion.leftHandFollower.position = locomotion.leftHandTransform.position;
                 locomotion.rightHandFollower.position = locomotion.rightHandTransform.position;
                 locomotion.InitializeValues();
+            }
+
+            // Ground friction: slide a little after running, but don't skate like on ice.
+            if (!Session.Fly && !locomotion.wasLeftHandTouching && !locomotion.wasRightHandTouching && Grounded())
+            {
+                float keep = Mathf.Exp(-groundDrag * Time.deltaTime);
+                body.linearVelocity = new Vector3(body.linearVelocity.x * keep, body.linearVelocity.y, body.linearVelocity.z * keep);
             }
 
             body.useGravity = !Session.Fly;

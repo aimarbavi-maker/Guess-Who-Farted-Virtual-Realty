@@ -35,6 +35,10 @@
         public float minimumRaycastDistance = 0.05f;
         public float defaultSlideFactor = 0.03f;
         public float defaultPrecision = 0.995f;
+        [Tooltip("Guess Who Farted: how much of the upward push becomes a jump (1 = original).")]
+        public float verticalLaunchScale = 1f;
+        [Tooltip("Guess Who Farted: upward push speeds below this (m/s) are softened by verticalLaunchScale.")]
+        public float softLaunchSpeed = 2f;
 
         private Vector3[] velocityHistory;
         private int velocityIndex;
@@ -231,15 +235,20 @@
 
             if ((rightHandColliding || leftHandColliding) && !disableMovement)
             {
-                if (denormalizedVelocityAverage.magnitude > velocityLimit)
+                // Guess Who Farted: the upward part of the push counts less, so running is smoother
+                // and a small touch doesn't throw you up (verticalLaunchScale = 1 is the original).
+                Vector3 launch = denormalizedVelocityAverage;
+                // Only the gentle part is softened: a strong push down still makes a full jump.
+                if (launch.y > 0f) launch.y = launch.y < softLaunchSpeed ? launch.y * verticalLaunchScale : launch.y - softLaunchSpeed * (1f - verticalLaunchScale);
+                if (launch.magnitude > velocityLimit)
                 {
-                    if (denormalizedVelocityAverage.magnitude * jumpMultiplier > maxJumpSpeed)
+                    if (launch.magnitude * jumpMultiplier > maxJumpSpeed)
                     {
-                        playerRigidBody.linearVelocity = denormalizedVelocityAverage.normalized * maxJumpSpeed;
+                        playerRigidBody.linearVelocity = launch.normalized * maxJumpSpeed;
                     }
                     else
                     {
-                        playerRigidBody.linearVelocity = jumpMultiplier * denormalizedVelocityAverage;
+                        playerRigidBody.linearVelocity = jumpMultiplier * launch;
                     }
                 }
             }

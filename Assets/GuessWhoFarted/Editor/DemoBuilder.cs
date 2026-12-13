@@ -332,9 +332,12 @@ namespace GuessWhoFarted.EditorTools
             player.velocityHistorySize = 8;
             player.maxArmLength = 1.5f;
             player.unStickDistance = 1f;
-            player.velocityLimit = 0.35f;
-            player.maxJumpSpeed = 7.1f;
-            player.jumpMultiplier = 1.22f;
+            // v18, tuned with LocomotionTester (simulated arm swings at 72 fps): a light touch no longer
+            // throws you up, running bounces less, a strong push down still jumps about a metre.
+            player.velocityLimit = 0.8f;
+            player.maxJumpSpeed = 6.8f;
+            player.jumpMultiplier = 1.15f;
+            player.verticalLaunchScale = 0.5f;
             player.minimumRaycastDistance = 0.05f;
             player.defaultSlideFactor = 0.015f; // hands grip the floor more (esti: running should feel stuck to the ground)
             player.defaultPrecision = 0.995f;
