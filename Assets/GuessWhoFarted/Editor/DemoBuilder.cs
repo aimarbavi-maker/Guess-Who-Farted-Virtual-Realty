@@ -292,10 +292,11 @@ namespace GuessWhoFarted.EditorTools
             var bodyGo = new GameObject("Body") { layer = PlayerLayer };
             bodyGo.transform.SetParent(camGo.transform, false);
             // Reaches the bottom of the sloth's body (about 0.65 m under the eyes), so it can't sink into the floor.
-            bodyGo.transform.localPosition = new Vector3(0f, -0.34f, -0.06f);
+            // Shorter body (v20, esti): the bottom is 0.5 m under the eyes, so the hands reach the floor easily.
+            bodyGo.transform.localPosition = new Vector3(0f, -0.26f, -0.06f);
             var body = bodyGo.AddComponent<CapsuleCollider>();
             body.radius = 0.15f;
-            body.height = 0.6f;
+            body.height = 0.48f;
 
             var left = new GameObject("LeftHand Controller");
             left.transform.SetParent(cameraOffset.transform, false);
@@ -387,8 +388,8 @@ namespace GuessWhoFarted.EditorTools
 
             // Own legless body (Gorilla Tag style): student with backpack, or teacher.
             // Sloth with tracked wrists and articulated claws.
-            var studentBody = SlothBodyFor(rig.transform, camGo.transform, "StudentBody", leftFollower, rightFollower, false);
-            var teacherBody = SlothBodyFor(rig.transform, camGo.transform, "TeacherBody", leftFollower, rightFollower, true);
+            var studentBody = SlothBodyFor(rig.transform, camGo.transform, "StudentBody", leftFollower, rightFollower);
+            var teacherBody = SlothBodyFor(rig.transform, camGo.transform, "TeacherBody", leftFollower, rightFollower);
             // The character's own arms and hands replace the floating hand models.
             foreach (var follower in new[] { leftFollower, rightFollower })
                 foreach (var r in follower.GetComponentsInChildren<Renderer>(true))
@@ -524,7 +525,6 @@ namespace GuessWhoFarted.EditorTools
             // Main options, 5 per page; the arrows at the bottom change page.
             var main = new GameObject("Main Page").transform;
             main.SetParent(panel.transform, false);
-            menu.mainPage = main.gameObject;
             const float step = 0.06f;
             Transform Page(string n)
             {
@@ -536,8 +536,6 @@ namespace GuessWhoFarted.EditorTools
             var page1 = Page("Page Game");
             float y = 0.12f;
             menu.roleButton = MenuButton(page1, y, "Role", "blue", out menu.roleLabel, out menu.roleBackground); y -= step;
-            menu.lockerButton = MenuButton(page1, y, "Locker", "yellow", out var lockerLabel, out _); y -= step;
-            lockerLabel.color = new Color(0.25f, 0.18f, 0.05f);
             menu.restartButton = MenuButton(page1, y, "Restart class", "blue", out _, out _); y -= step;
             menu.lobbyButton = MenuButton(page1, y, "Back to lobby", "blue", out _, out _); y -= step;
             menu.onlineButton = MenuButton(page1, y, "Online", "green", out menu.onlineLabel, out _);
@@ -562,19 +560,6 @@ namespace GuessWhoFarted.EditorTools
             prevLabel.color = nextLabel.color = new Color(0.25f, 0.18f, 0.05f);
             menu.pageLabel = PanelText("Page Label", main, new Vector3(0f, arrowsY, 0f), "1/3", 0.15f, new Vector2(0.12f, 0.045f));
 
-            // Locker page: hats, glasses and backpacks from Poly Pizza (see CREDITS.txt).
-            var locker = new GameObject("Locker Page").transform;
-            locker.SetParent(panel.transform, false);
-            menu.lockerPage = locker.gameObject;
-            y = 0.12f;
-            menu.hatButton = MenuButton(locker, y, "Hat", "green", out menu.hatLabel, out _); y -= step;
-            menu.glassesButton = MenuButton(locker, y, "Glasses", "green", out menu.glassesLabel, out _); y -= step;
-            menu.backpackButton = MenuButton(locker, y, "Backpack", "green", out menu.backpackLabel, out _); y -= step;
-            menu.furButton = MenuButton(locker, y, "Fur", "green", out menu.furLabel, out _); y -= step;
-            var lockerHint = PanelText("Locker Hint", locker, new Vector3(0f, y - 0.01f, 0f), "Touch a button to try the next one.\nLook in the lobby mirror!", 0.1f, new Vector2(0.3f, 0.07f));
-            lockerHint.color = new Color(0.8f, 0.85f, 0.95f);
-            y -= step * 1.5f;
-            menu.lockerBackButton = MenuButton(locker, y, "Back", "blue", out _, out _);
         }
 
         /// <summary>The cough roulette on top of the right forearm: a dial (drawn at runtime) and a needle.</summary>
@@ -954,12 +939,6 @@ namespace GuessWhoFarted.EditorTools
             }
             gm.hallwaySpot = Spot("Hallway Spot", new Vector3(0f, 0.4f, -D / 2f - 2.3f), 0f);
 
-            // Bot students: sloths like the player, each with its own fur and outfit.
-            var furs = new[] { new Color(0.36f, 0.2f, 0.1f), new Color(0.05f, 0.05f, 0.06f), new Color(0.45f, 0.2f, 0.08f), new Color(0.38f, 0.38f, 0.4f), new Color(0.5f, 0.42f, 0.32f),
-                               new Color(0.25f, 0.15f, 0.08f), new Color(0.55f, 0.35f, 0.2f), new Color(0.2f, 0.2f, 0.22f), new Color(0.42f, 0.28f, 0.15f) };
-            var hats = new[] { "cap_google", "beanie", "propeller", null, "headphones_toastie", "santa", null, "cowboy_google", "beanie" };
-            var glasses = new[] { null, "heartglasses", null, "sunglasses_jeremy", null, null, "partyglasses", null, null };
-            var packs = new[] { "backpack_jeremy", "backpack_alex", "backpack_q1", "backpack_toastie", "backpack_jeremy", "backpack_alex", "backpack_toastie", "backpack_q1", "backpack_jeremy" };
             var botNames = new[] { "Lucy", "Mark", "Sarah", "Hugo", "Nora", "Ike", "Paula", "Danny", "Amy" };
             // Sloths like the player, each with its own fur tint (multiplies the fur texture).
             var slothTints = new[] { new Color(1f, 0.85f, 0.7f), new Color(0.55f, 0.5f, 0.48f), new Color(1f, 0.7f, 0.5f), new Color(0.8f, 0.82f, 0.85f), new Color(1f, 0.95f, 0.85f),
@@ -967,7 +946,7 @@ namespace GuessWhoFarted.EditorTools
             int[] botSeats = { 1, 3, 5, 6, 8, 11, 12, 14, 18 }; // the rest are free (the player's seat among them)
             for (int i = 0; i < botSeats.Length; i++)
             {
-                var student = SlothBot("Student " + botNames[i], 0.82f, slothTints[i], hats[i], glasses[i], packs[i], false);
+                var student = SlothBot("Student " + botNames[i], 0.82f, slothTints[i], false);
                 student.transform.position = seats[botSeats[i]] + new Vector3(0f, 0.44f, 0.05f); // on the seat of the chair
                 var identity = student.AddComponent<StudentIdentity>();
                 identity.displayName = botNames[i];
@@ -977,7 +956,7 @@ namespace GuessWhoFarted.EditorTools
             }
 
             // Bot teacher (legless, holding a ruler)
-            var teacher = SlothBot("Teacher", 1.15f, new Color(0.5f, 0.47f, 0.45f), null, null, null, true);
+            var teacher = SlothBot("Teacher", 1.15f, new Color(0.5f, 0.47f, 0.45f), true);
             teacher.transform.position = new Vector3(0f, 0f, 4.4f + F);
             teacher.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             var agent = teacher.AddComponent<NavMeshAgent>();

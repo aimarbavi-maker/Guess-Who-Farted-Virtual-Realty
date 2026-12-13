@@ -323,7 +323,7 @@ namespace GuessWhoFarted.EditorTools
             var bank = AssetDatabase.LoadAssetAtPath<SoundBank>(path);
             if (bank == null) { bank = ScriptableObject.CreateInstance<SoundBank>(); AssetDatabase.CreateAsset(bank, path); }
             // One simple sound for each thing (esti): a cartoon fart made for the game and one short cough.
-            bank.farts = new[] { Sound("Farts/fart_game.wav") };
+            bank.farts = new[] { Sound("Farts/mixkit_cartoon_fart.mp3") }; // v20: a real cartoon fart (esti)
             bank.coughs = new[] { Sound("Coughs/cough_03.wav") };
             bank.rulerHits = new[] { Sound("Effects/ruler_02.wav"), Sound("Effects/ruler_03.wav"), Sound("Effects/ruler_04.wav"), Sound("Effects/ruler_05.wav") };
             bank.spray = Sound("Effects/spray.wav");

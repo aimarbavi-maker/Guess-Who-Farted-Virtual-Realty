@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SoundBank
   m_EditorClassIdentifier: Assembly-CSharp::GuessWhoFarted.SoundBank
   farts:
-  - {fileID: 8300000, guid: 647b422c2f040574bb55539ad4523651, type: 3}
+  - {fileID: 8300000, guid: 64d7d620ccc1db54abcc6aa25dc4d4c3, type: 3}
   coughs:
   - {fileID: 8300000, guid: 4a3c3cf900d93dd4d9189097383dc660, type: 3}
   rulerHits:

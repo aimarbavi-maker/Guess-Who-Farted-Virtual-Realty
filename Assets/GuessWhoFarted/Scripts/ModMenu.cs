@@ -8,7 +8,6 @@ namespace GuessWhoFarted
     /// Test menu on the left hand, opened with the Y button. Press its buttons with the right index finger:
     /// role (student/teacher), fly, speed, super jump, long arms, size, restart and back to lobby,
     /// five per page, with arrows to change page.
-    /// The Locker page picks the gorilla's hat, glasses and backpack.
     /// </summary>
     public class ModMenu : MonoBehaviour
     {
@@ -46,20 +45,7 @@ namespace GuessWhoFarted
         public HandButton prevPageButton;
         public HandButton nextPageButton;
         public TextMeshPro pageLabel;
-        public GameObject mainPage;
-        public GameObject lockerPage;
         public TextMeshPro titleText;
-        public HandButton lockerButton;
-        public HandButton lockerBackButton;
-        public HandButton hatButton;
-        public HandButton glassesButton;
-        public HandButton backpackButton;
-        public HandButton furButton;
-        public TextMeshPro furLabel;
-        public TextMeshPro hatLabel;
-        public TextMeshPro glassesLabel;
-        public TextMeshPro backpackLabel;
-
         public TextMeshPro roleLabel;
         public TextMeshPro flyLabel;
         public TextMeshPro speedLabel;
@@ -108,13 +94,6 @@ namespace GuessWhoFarted
             });
             if (prevPageButton != null) prevPageButton.onPressed.AddListener(() => ShowPage(page - 1));
             if (nextPageButton != null) nextPageButton.onPressed.AddListener(() => ShowPage(page + 1));
-            if (lockerButton != null) lockerButton.onPressed.AddListener(() => ShowLocker(true));
-            if (lockerBackButton != null) lockerBackButton.onPressed.AddListener(() => ShowLocker(false));
-            if (hatButton != null) hatButton.onPressed.AddListener(() => NextItem(Locker.Slot.Hat));
-            if (glassesButton != null) glassesButton.onPressed.AddListener(() => NextItem(Locker.Slot.Glasses));
-            if (backpackButton != null) backpackButton.onPressed.AddListener(() => NextItem(Locker.Slot.Backpack));
-            if (furButton != null) furButton.onPressed.AddListener(() => NextItem(Locker.Slot.Fur));
-            ShowLocker(false);
             ShowPage(0);
         }
 
@@ -124,7 +103,7 @@ namespace GuessWhoFarted
             page = (index % mainPages.Length + mainPages.Length) % mainPages.Length; // wraps around
             for (int i = 0; i < mainPages.Length; i++) mainPages[i].SetActive(i == page);
             if (pageLabel != null) pageLabel.text = (page + 1) + "/" + mainPages.Length;
-            if (titleText != null && (lockerPage == null || !lockerPage.activeSelf)) titleText.text = MainTitle();
+            if (titleText != null) titleText.text = MainTitle();
             Refresh();
         }
 
@@ -151,29 +130,6 @@ namespace GuessWhoFarted
         }
 
         string MainTitle() => pageTitles != null && page < pageTitles.Length ? pageTitles[page] : "TEST MENU";
-
-        void ShowLocker(bool locker)
-        {
-            if (mainPage != null) mainPage.SetActive(!locker);
-            if (lockerPage != null) lockerPage.SetActive(locker);
-            if (titleText != null) titleText.text = locker ? "LOCKER" : MainTitle();
-            Refresh();
-        }
-
-        // The cosmetics of the body you are using now (student or teacher).
-        static PlayerCosmetics Cosmetics()
-        {
-            foreach (var c in FindObjectsByType<PlayerCosmetics>(FindObjectsInactive.Exclude))
-                if (c.isActiveAndEnabled) return c;
-            return null;
-        }
-
-        void NextItem(Locker.Slot slot)
-        {
-            var c = Cosmetics();
-            if (c != null) c.Next(slot);
-            Refresh();
-        }
 
         void ToggleRole()
         {
@@ -211,11 +167,6 @@ namespace GuessWhoFarted
             if (flyBackground != null) flyBackground.sprite = Session.Fly ? onSprite : offSprite;
             if (jumpBackground != null) jumpBackground.sprite = Session.SuperJump ? onSprite : offSprite;
             if (roleBackground != null) roleBackground.sprite = Session.Role == PlayerRole.Student ? studentSprite : teacherSprite;
-            var c = Cosmetics();
-            if (hatLabel != null) hatLabel.text = "Hat: " + (c != null ? c.NameFor(Locker.Slot.Hat) : "-");
-            if (glassesLabel != null) glassesLabel.text = "Glasses: " + (c != null ? c.NameFor(Locker.Slot.Glasses) : "-");
-            if (backpackLabel != null) backpackLabel.text = "Backpack: " + (c != null ? c.NameFor(Locker.Slot.Backpack) : "-");
-            if (furLabel != null) furLabel.text = "Fur: " + (c != null ? c.NameFor(Locker.Slot.Fur) : "-");
         }
     }
 }

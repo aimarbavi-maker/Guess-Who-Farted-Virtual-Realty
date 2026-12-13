@@ -6,7 +6,10 @@ namespace GuessWhoFarted.EditorTools
 {
     public static partial class DemoBuilder
     {
-        static GameObject SlothBodyFor(Transform rig, Transform head, string name, Transform leftHand, Transform rightHand, bool teacher)
+        /// <summary>The player's sloth: eyes to bottom of the body = 0.5 m, matching the body collider (v20, was 0.82).</summary>
+        const float PlayerSlothScale = 0.62f;
+
+        static GameObject SlothBodyFor(Transform rig, Transform head, string name, Transform leftHand, Transform rightHand)
         {
             var root = new GameObject(name);
             root.transform.SetParent(rig, false);
@@ -18,7 +21,7 @@ namespace GuessWhoFarted.EditorTools
             var body = root.AddComponent<AvatarBody>();
             body.head = head;
             body.headBone = FindDeep(model.transform, "Head"); // the neck turns the head; the body follows only past a limit
-            const float scale = 0.82f;
+            const float scale = PlayerSlothScale;
             body.eyeHeight = 0.53f * scale;
             body.backOffset = 0.39f * scale;
 
@@ -43,26 +46,6 @@ namespace GuessWhoFarted.EditorTools
                 hand.index3.GetChild(0).localPosition = new Vector3(hand.isLeft ? .060f : -.060f, .049f, .0083f);
             }
 
-            var skull = FindDeep(model.transform, "Head");
-            var torso = FindDeep(model.transform, "Torso");
-            var locker = root.AddComponent<PlayerCosmetics>();
-            locker.furRenderers = model.GetComponentsInChildren<SkinnedMeshRenderer>();
-            locker.furMaterialIndex = 0;
-            const float width = .51f;
-            locker.hats = Cosmetics(Hats, skull, PlayerHeadLayer, s =>
-                root.transform.TransformPoint(0f, .775f - s.sink * .46f, .19f), width);
-            locker.glasses = Cosmetics(GlassesList, skull, PlayerHeadLayer, s =>
-                root.transform.TransformPoint(0f, .53f, .406f), width, frontAtAnchor: true);
-            locker.backpacks = Cosmetics(Backpacks, torso, PlayerLayer, s =>
-                root.transform.TransformPoint(0f, .09f, -.39f), width);
-            if (teacher)
-            {
-                var tie = PlaceModel(CosmeticsDir + "bowtie.fbx", torso, Vector3.zero, 0f, 1f, FitAxis.Width, false);
-                FitWidth(tie, width * .54f);
-                NotStatic(tie);
-                tie.transform.position = root.transform.TransformPoint(0f, .25f, .22f);
-                SetLayerRecursive(tie, PlayerLayer);
-            }
             model.transform.localScale = Vector3.one * scale;
             return root;
         }
@@ -71,7 +54,7 @@ namespace GuessWhoFarted.EditorTools
         /// A bot sloth (student or teacher), the same model as the player. Arms move with IK through a
         /// <see cref="SlothPuppet"/>. The root is at the bottom of the body (on the seat or the floor).
         /// </summary>
-        static GameObject SlothBot(string name, float scale, Color tint, string hat, string glasses, string backpack, bool teacher)
+        static GameObject SlothBot(string name, float scale, Color tint, bool teacher)
         {
             var root = new GameObject(name);
             var pivot = new GameObject("Model").transform; // kept on the floor by the teacher's AI
@@ -141,27 +124,8 @@ namespace GuessWhoFarted.EditorTools
                 puppet.rightRest = new Vector3(0.2f, -0.06f, 0.46f);
             }
 
-            // Cosmetics, placed like the player's (model space before scaling).
-            var skull = FindDeep(model.transform, "Head");
-            var torso = FindDeep(model.transform, "Torso");
-            const float width = .51f;
-            GameObject Wear(CosmeticSpec[] list, string file, Transform bone, System.Func<CosmeticSpec, Vector3> at, bool front)
-            {
-                var spec = System.Array.Find(list, h => h.file == file);
-                var item = Cosmetics(new[] { spec }, bone, 0, at, width, front)[0];
-                item.model.SetActive(true);
-                return item.model;
-            }
-            if (hat != null) Wear(Hats, hat, skull, s => model.transform.TransformPoint(0f, .775f - s.sink * .46f, .19f), false);
-            if (glasses != null) Wear(GlassesList, glasses, skull, s => model.transform.TransformPoint(0f, .53f, .406f), true);
-            if (backpack != null) Wear(Backpacks, backpack, torso, s => model.transform.TransformPoint(0f, -.02f, -.31f), false); // against the hunched back when sitting
             if (teacher)
             {
-                var tie = PlaceModel(CosmeticsDir + "bowtie.fbx", torso, Vector3.zero, 0f, 1f, FitAxis.Width, false);
-                FitWidth(tie, width * .54f);
-                NotStatic(tie);
-                tie.transform.position = model.transform.TransformPoint(0f, .25f, .22f);
-
                 // Ruler held in the right claw, pointing forward and a little down.
                 var hand = FindDeep(model.transform, "Wrist." + "R");
                 var ruler = AlongZ(RulerModel, root.transform, "Ruler", 0.6f, Vector3.zero, Quaternion.identity, Quaternion.Euler(0f, -90f, 0f));
@@ -189,8 +153,8 @@ namespace GuessWhoFarted.EditorTools
         /// </summary>
         static void BuildNetPlayerPrefab(GasCloud cloud)
         {
-            const float scale = 0.82f; // same as the player's sloth
-            var root = SlothBot("NetPlayer", scale, new Color(0.85f, 0.95f, 1f), null, null, null, true);
+            const float scale = PlayerSlothScale; // same as the player's sloth
+            var root = SlothBot("NetPlayer", scale, new Color(0.85f, 0.95f, 1f), true);
             Object.DestroyImmediate(root.GetComponent<SlothPuppet>());
             Object.DestroyImmediate(root.GetComponent<CapsuleCollider>());
             var pivot = root.transform.Find("Model");
@@ -221,7 +185,7 @@ namespace GuessWhoFarted.EditorTools
             net.gasCloudPrefab = cloud;
             var bits = new System.Collections.Generic.List<GameObject>();
             foreach (var t in model.GetComponentsInChildren<Transform>(true))
-                if (t.name == "Ruler" || (t.name.ToLower().Contains("bowtie") && !t.parent.name.ToLower().Contains("bowtie"))) bits.Add(t.gameObject);
+                if (t.name == "Ruler") bits.Add(t.gameObject);
             net.teacherBits = bits.ToArray();
             SetLayerRecursive(root, NpcLayer);
 
