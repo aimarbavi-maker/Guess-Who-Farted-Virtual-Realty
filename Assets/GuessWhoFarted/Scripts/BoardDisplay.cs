@@ -20,12 +20,14 @@ namespace GuessWhoFarted
         public static readonly Color Mid = new Color(1f, 0.82f, 0.2f);
         public static readonly Color High = new Color(0.95f, 0.25f, 0.2f);
 
+        StudentFartController player;
         float nextRefresh;
         float fillLeft;
         float fillHeight;
 
         void Start()
         {
+            player = FindAnyObjectByType<StudentFartController>();
             if (gasBarFill == null) return;
             fillHeight = gasBarFill.size.y;
             fillLeft = gasBarFill.transform.localPosition.x - gasBarWidth * 0.5f;
@@ -50,8 +52,14 @@ namespace GuessWhoFarted
             if (gm.Result != MatchResult.None)
             {
                 timeText.text = "END";
-                gasText.text = "";
-                infoText.text = gm.ResultText;
+                gasText.text = gm.Result switch
+                {
+                    MatchResult.StudentsWinGas => "100% GAS",
+                    MatchResult.StudentsWinFired => "FIRED",
+                    MatchResult.TeacherWinsTime => "TIME UP",
+                    _ => "TASKS DONE"
+                };
+                infoText.text = gm.Summary;
                 return;
             }
 
@@ -59,8 +67,24 @@ namespace GuessWhoFarted
             timeText.text = (seconds / 60) + ":" + (seconds % 60).ToString("00");
             int gas = Mathf.FloorToInt(gm.Methane);
             gasText.text = "FARTS <color=#" + ColorUtility.ToHtmlStringRGB(GasColor(gas)) + ">" + gas + "%</color>";
-            infoText.text = "Teacher tasks: " + gm.TasksDone + "/" + gm.totalTeacherTasks +
-                            "      Innocents punished: " + gm.InnocentsHit + "/" + gm.innocentsToGetFired;
+            bool teacher = Session.Role == PlayerRole.Teacher;
+            string info = "Tasks " + gm.TasksDone + "/" + gm.totalTeacherTasks +
+                          "    Caught " + gm.GuiltyCaught + "    Mistakes " + gm.InnocentsHit + "/" + gm.innocentsToGetFired;
+            if (teacher)
+            {
+                if (gm.Class.Active) info = "Coughing fit! Watch nearby desks";
+                else if (gm.TimeLeft > gm.matchDuration - 8f) info = "Look at a student up close to sniff";
+            }
+            else if (player != null && player.isActiveAndEnabled && player.head != null && (player.identity == null || !player.identity.IsOut))
+            {
+                if (player.BonusUntil > Time.time) info = "<color=#5CEDCB>Perfect cover! +2% bonus</color>";
+                else if (player.Ready && gm.Class.Nearby(player.head.position))
+                    info = gm.Class.Countdown > 0f ?
+                        "Cough in " + Mathf.CeilToInt(gm.Class.Countdown) + "s - get ready!" :
+                        "<color=#5CEDCB>Fart now! +2% bonus   " + Mathf.CeilToInt(gm.Class.Remaining) + "s</color>";
+                else if (gm.TimeLeft > gm.matchDuration - 7f) info = "Fart during a cough for +2% gas";
+            }
+            infoText.text = info;
         }
 
         void UpdateBar(float percent)

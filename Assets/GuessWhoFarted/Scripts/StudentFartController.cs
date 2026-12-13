@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace GuessWhoFarted
 {
     /// <summary>
-    /// Student player: right trigger farts (+3% gas, 12 s cooldown).
+    /// Student player: right trigger farts (+4% gas, 12 s cooldown).
     /// Covering the mouth with either hand within 1.5 s turns it into a cough the teacher barely notices.
     /// A (right controller): a roulette shows up on your right arm with a spinning needle. Press A
     /// again to stop it: on the red spot the fart comes out together with a cough and is hard to tell
@@ -49,6 +49,7 @@ namespace GuessWhoFarted
         public float CooldownLeft => Mathf.Max(0f, lastFartTime + cooldown - Time.time);
         public bool Ready => CooldownLeft <= 0f;
 
+        public float BonusUntil { get; private set; }
         bool spinning;
         float needleAngle, redStart, spinEnd, nextFakeCough;
         float spinSpeed; // this spin's speed and direction (changes every time so you can't learn the timing)
@@ -56,7 +57,7 @@ namespace GuessWhoFarted
         Texture2D diskTexture;
 
         void OnEnable() { fartAction.action?.Enable(); coverAction.action?.Enable(); coughAction.action?.Enable(); }
-        void OnDisable() { fartAction.action?.Disable(); coverAction.action?.Disable(); coughAction.action?.Disable(); StopRoulette(); }
+        void OnDisable() { fartAction.action?.Disable(); coverAction.action?.Disable(); coughAction.action?.Disable(); StopAllCoroutines(); resolving = false; StopRoulette(); }
 
         void Update()
         {
@@ -117,18 +118,36 @@ namespace GuessWhoFarted
             }
             yield return new WaitForSeconds(1f);
             resolving = false;
+            StopRoulette();
+            if ((gm != null && gm.Result != MatchResult.None) || (identity != null && identity.IsOut)) yield break;
             CoveredFart(gm, covered);
+        }
+
+        bool Release(GameManager gm, out Vector3 seat)
+        {
+            lastFartTime = Time.time;
+            bool hidden = gm != null && gm.Class.CanHide(head.position);
+            if (identity != null) identity.RegisterFart();
+            if (gm != null)
+            {
+                gm.CountPlayerFart(hidden);
+                gm.AddMethane(methanePerFart + (hidden ? ClassroomReactions.Bonus : 0f));
+            }
+            seat = head.position + Vector3.down * 0.9f;
+            seat.y = Mathf.Max(0.2f, seat.y);
+            if (gasCloudPrefab != null) Instantiate(gasCloudPrefab, seat, Quaternion.identity);
+            BotStudent.NoteFart(seat, identity);
+            if (hidden)
+            {
+                BonusUntil = Time.time + 2.5f;
+                Sfx.Play2D(Sfx.Correct, 0.35f);
+            }
+            return hidden;
         }
 
         void CoveredFart(GameManager gm, bool covered)
         {
-            StopRoulette();
-            lastFartTime = Time.time;
-            if (identity != null) identity.RegisterFart();
-            if (gm != null) gm.AddMethane(methanePerFart);
-            Vector3 seat = head.position + Vector3.down * 0.9f;
-            if (gasCloudPrefab != null) Instantiate(gasCloudPrefab, seat, Quaternion.identity);
-            BotStudent.NoteFart(seat);
+            bool hidden = Release(gm, out var seat);
             if (covered)
             {
                 // Both at once: the cough on top, the fart underneath. Hard to tell which one you heard.
@@ -137,13 +156,9 @@ namespace GuessWhoFarted
                 NetPlayer.Share(SharedSound.Cough, head.position);
                 NetPlayer.Share(SharedSound.QuietFart, seat, true);
             }
-            else
-            {
-                Sfx.PlayAt(Sfx.Fart, seat, 1f, 0.03f, 20f);
-                NetPlayer.Share(SharedSound.Fart, seat, true);
-            }
+            else PlayFart(seat, hidden);
             if (TeacherAI.Instance != null)
-                TeacherAI.Instance.HearNoise(seat, covered ? suspicionIfCoughed : suspicionIfHeard, identity);
+                TeacherAI.Instance.HearNoise(seat, hidden ? 3f : covered ? suspicionIfCoughed : suspicionIfHeard, identity);
         }
 
         void FakeCough()
@@ -183,17 +198,21 @@ namespace GuessWhoFarted
             diskTexture.Apply();
         }
 
+        void PlayFart(Vector3 seat, bool quiet)
+        {
+            Sfx.PlayAt(Sfx.Fart, seat, quiet ? 0.45f : 1f, 0.03f, quiet ? 8f : 20f);
+            NetPlayer.Share(quiet ? SharedSound.QuietFart : SharedSound.Fart, seat, true);
+        }
+
         IEnumerator Fart(GameManager gm)
         {
-            lastFartTime = Time.time;
-            if (identity != null) identity.RegisterFart();
-            if (gm != null) gm.AddMethane(methanePerFart);
-
-            Vector3 seat = head.position + Vector3.down * 0.9f;
-            if (gasCloudPrefab != null) Instantiate(gasCloudPrefab, seat, Quaternion.identity);
-            Sfx.PlayAt(Sfx.Fart, seat, 1f, 0.03f, 20f);
-            NetPlayer.Share(SharedSound.Fart, seat, true);
-            BotStudent.NoteFart(seat);
+            bool hidden = Release(gm, out var seat);
+            PlayFart(seat, hidden);
+            if (hidden)
+            {
+                if (TeacherAI.Instance != null) TeacherAI.Instance.HearNoise(seat, 3f, identity);
+                yield break;
+            }
 
             bool masked = false;
             float end = Time.time + coughWindow;
@@ -203,6 +222,7 @@ namespace GuessWhoFarted
                 yield return null;
             }
 
+            if ((gm != null && gm.Result != MatchResult.None) || (identity != null && identity.IsOut)) yield break;
             if (masked) { Sfx.PlayAt(Sfx.Cough, head.position); NetPlayer.Share(SharedSound.Cough, head.position); }
             if (TeacherAI.Instance != null)
                 TeacherAI.Instance.HearNoise(seat, masked ? suspicionIfCoughed : suspicionIfHeard, identity);

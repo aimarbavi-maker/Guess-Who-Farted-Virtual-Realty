@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.Animations.Rigging;
 
 namespace GuessWhoFarted
 {
@@ -23,9 +24,20 @@ namespace GuessWhoFarted
         int gestureHand;
         Vector3 walkPhasePos;
         float walkPhase;
+        BotStudent student;
+        Transform leftWrist, rightWrist;
 
         void Awake()
         {
+            student = GetComponent<BotStudent>();
+            if (student != null)
+            {
+                foreach (var arm in GetComponentsInChildren<TwoBoneIKConstraint>())
+                {
+                    if (arm.data.target == leftTarget) leftWrist = arm.data.tip;
+                    if (arm.data.target == rightTarget) rightWrist = arm.data.tip;
+                }
+            }
             seed = Random.value * 100f;
             nextGesture = Time.time + Random.Range(2f, 6f);
             walkPhasePos = transform.position;
@@ -78,8 +90,26 @@ namespace GuessWhoFarted
                 r = h < 0.3f ? Vector3.Lerp(r, raised, h / 0.3f) : Vector3.Lerp(raised, down, Mathf.Clamp01((h - 0.3f) / 0.15f));
             }
 
+            if (student != null)
+            {
+                // Leave one palm thickness between the wrist joint and the desk.
+                l += new Vector3(-0.035f, 0.083f, 0f);
+                r += new Vector3(0.035f, 0.083f, 0f);
+                student.AnimateHands(ref l, ref r);
+                RestPalm(leftWrist, -1f);
+                RestPalm(rightWrist, 1f);
+            }
             leftTarget.position = model.TransformPoint(l);
             rightTarget.position = model.TransformPoint(r);
+        }
+
+        void RestPalm(Transform wrist, float side)
+        {
+            if (wrist == null) return;
+            // Blend from the solved pose only near the desktop. Leave lifted gestures free.
+            float lifted = Mathf.InverseLerp(0.06f, 0.22f, model.InverseTransformPoint(wrist.position).y);
+            var flat = model.rotation * Quaternion.Euler(-87f, 0f, 0f) * Quaternion.Euler(0f, side * 12f, 0f);
+            wrist.rotation = Quaternion.Slerp(flat, wrist.rotation, lifted);
         }
     }
 }

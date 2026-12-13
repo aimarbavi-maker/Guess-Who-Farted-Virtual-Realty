@@ -170,7 +170,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8029604167709158650}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -555,7 +555,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1217491953296165613}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

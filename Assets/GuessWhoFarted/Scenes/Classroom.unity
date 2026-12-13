@@ -1657,7 +1657,7 @@ GameObject:
   m_Component:
   - component: {fileID: 91552961}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2258,7 +2258,7 @@ GameObject:
   m_Component:
   - component: {fileID: 122362104}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3641,7 +3641,7 @@ GameObject:
   m_Component:
   - component: {fileID: 151811024}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4054,7 +4054,7 @@ GameObject:
   m_Component:
   - component: {fileID: 165413519}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -9844,7 +9844,7 @@ GameObject:
   m_Component:
   - component: {fileID: 336239718}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -11323,7 +11323,7 @@ GameObject:
   m_Component:
   - component: {fileID: 397638599}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -16126,7 +16126,7 @@ GameObject:
   m_Component:
   - component: {fileID: 513557780}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -24236,7 +24236,7 @@ GameObject:
   m_Component:
   - component: {fileID: 752995488}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -28263,7 +28263,7 @@ GameObject:
   m_Component:
   - component: {fileID: 876211028}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -28959,7 +28959,7 @@ GameObject:
   m_Component:
   - component: {fileID: 902621957}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -38620,7 +38620,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1182352392}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -39632,7 +39632,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1208403679}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -42106,7 +42106,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1342489669}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -47994,7 +47994,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1515488488}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -48025,7 +48025,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1518388760}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -60137,7 +60137,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1974526522}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -60591,7 +60591,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1986483161}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -61643,7 +61643,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2023897496}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -62971,7 +62971,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2063109228}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.R
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -63033,7 +63033,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2066837157}
   m_Layer: 9
-  m_Name: Hint
+  m_Name: ElbowHint.L
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

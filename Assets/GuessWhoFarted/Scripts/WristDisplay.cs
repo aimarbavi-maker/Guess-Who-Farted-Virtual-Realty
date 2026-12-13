@@ -11,6 +11,9 @@ namespace GuessWhoFarted
         public StudentFartController fartController;
         public StudentIdentity identity;
 
+        TeacherPlayerController inspector;
+        void Start() => inspector = FindAnyObjectByType<TeacherPlayerController>();
+
         readonly StringBuilder sb = new StringBuilder(256);
         float nextRefresh;
 
@@ -50,20 +53,29 @@ namespace GuessWhoFarted
               .Append('>').Append(Mathf.FloorToInt(gm.Methane)).Append("%</color>\n");
             if (Session.Role == PlayerRole.Student)
             {
-                if (fartController != null && !fartController.Ready)
+                if (fartController != null && fartController.BonusUntil > Time.time)
+                    sb.Append("<color=#5CEDCB>+2% BONUS</color>\n");
+                else if (fartController != null && !fartController.Ready)
                     sb.Append("<color=#FFD274>FART ").Append(Mathf.CeilToInt(fartController.CooldownLeft)).Append("s</color>\n");
+                else if (fartController != null && fartController.head != null && gm.Class.Nearby(fartController.head.position))
+                {
+                    if (gm.Class.Countdown > 0) sb.Append("<color=#FFD274>WAIT ").Append(Mathf.CeilToInt(gm.Class.Countdown)).Append("s</color>\n");
+                    else sb.Append("<color=#5CEDCB>FART NOW!</color>\n");
+                }
                 else sb.Append("<color=#5CEDCB>READY</color>\n");
                 var teacher = TeacherAI.Instance;
                 if (teacher != null && identity != null)
                 {
                     if (teacher.IsChasing(identity)) sb.Append("<color=#FF705A>CHASE!</color>");
-                    else sb.Append("SUS ").Append(Mathf.FloorToInt(teacher.SuspicionOf(identity) * 2f)).Append('%');
+                    else sb.Append("SUS ").Append(Mathf.Min(100, Mathf.FloorToInt(teacher.SuspicionOf(identity) * 100f / Mathf.Max(1f, teacher.chaseAtSuspicion)))).Append('%');
                 }
             }
             else
             {
                 sb.Append("<color=#5CEDCB>TASK ").Append(gm.TasksDone).Append('/').Append(gm.totalTeacherTasks).Append("</color>\n");
-                sb.Append("ERROR ").Append(gm.InnocentsHit).Append('/').Append(gm.innocentsToGetFired);
+                if (inspector != null && inspector.SniffProgress > 0)
+                    sb.Append("SNIFF ").Append(Mathf.FloorToInt(inspector.SniffProgress * 100)).Append('%');
+                else sb.Append("ERROR ").Append(gm.InnocentsHit).Append('/').Append(gm.innocentsToGetFired);
             }
             text.SetText(sb);
         }

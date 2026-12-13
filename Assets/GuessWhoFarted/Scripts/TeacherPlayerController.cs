@@ -26,9 +26,15 @@ namespace GuessWhoFarted
         Vector3 lastTip;
         bool hasLastTip;
 
+        StudentIdentity inspecting;
+        float focus, nextCheck;
+        public float SniffProgress => focus / 1.6f;
+
         void OnEnable()
         {
             hasLastTip = false;
+            inspecting = null;
+            nextCheck = focus = 0f;
             if (ruler != null) ruler.gameObject.SetActive(true);
         }
 
@@ -43,6 +49,37 @@ namespace GuessWhoFarted
             if (gm == null || gm.Result != MatchResult.None) return;
 
             CheckRuler(gm);
+            if (gm.Result == MatchResult.None && Time.time >= nextCheck && Camera.main != null)
+                InspectDesk(gm, Camera.main.transform);
+        }
+
+        // Hold a close look on a single desk. Smell is local evidence, not proof of guilt.
+        void InspectDesk(GameManager gm, Transform eyes)
+        {
+            StudentIdentity target = null;
+            float best = 0.94f;
+            foreach (var s in StudentIdentity.All)
+            {
+                if (s == null || s.IsOut || s.isPlayer) continue;
+                var delta = s.HeadPosition - eyes.position;
+                if (delta.sqrMagnitude > 2.4f * 2.4f) continue;
+                float alignment = Vector3.Dot(delta.normalized, eyes.forward);
+                if (alignment > best) { target = s; best = alignment; }
+            }
+            if (target != inspecting) { inspecting = target; focus = 0f; }
+            if (target == null) return;
+            focus += Time.deltaTime;
+            if (SniffProgress < 1f) return;
+            focus = 0f;
+            nextCheck = Time.time + 5f;
+            bool smells = false;
+            foreach (var s in StudentIdentity.All)
+            {
+                if (s == null || s.IsOut || !s.FartedWithin(gm.guiltySeconds)) continue;
+                if ((s.HeadPosition - target.HeadPosition).sqrMagnitude <= 2.6f * 2.6f) { smells = true; break; }
+            }
+            Popup.Show(smells ? "Gas nearby!" : "Air clear", target.HeadPosition + Vector3.up * 0.3f,
+                smells ? BoardDisplay.Mid : Color.cyan, gm.popupFont, 1.2f);
         }
 
         void CheckRuler(GameManager gm)

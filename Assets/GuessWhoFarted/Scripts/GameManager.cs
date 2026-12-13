@@ -42,6 +42,19 @@ namespace GuessWhoFarted
         public TMP_FontAsset popupFont;
 
         public float Methane { get; private set; }
+        public int PlayerFarts { get; private set; }
+        public int PerfectCovers { get; private set; }
+        public void CountPlayerFart(bool hidden)
+        {
+            if (Result != MatchResult.None) return;
+            PlayerFarts++;
+            if (hidden) PerfectCovers++;
+        }
+
+        public string ScoreLine => Session.Role == PlayerRole.Student ?
+            "Farts " + PlayerFarts + "    Cough bonuses " + PerfectCovers :
+            "Caught " + GuiltyCaught + "    Mistakes " + InnocentsHit + "    Tasks " + TasksDone;
+
         public int TasksDone { get; private set; }
         public int InnocentsHit { get; private set; }
         public int GuiltyCaught { get; private set; }
@@ -71,7 +84,13 @@ namespace GuessWhoFarted
             RenderSettings.fogDensity = 0f;
         }
 
-        void Start() => Sfx.Play2D(Sfx.Bell, 0.7f);
+        public ClassroomReactions Class { get; private set; }
+
+        void Start()
+        {
+            Class = new ClassroomReactions(FindObjectsByType<BotStudent>());
+            Sfx.Play2D(Sfx.Bell, 0.7f);
+        }
 
         void OnDestroy()
         {
@@ -91,6 +110,7 @@ namespace GuessWhoFarted
                 return;
             }
 
+            Class.Tick();
             float dt = Time.deltaTime;
             TimeLeft = Mathf.Max(0f, TimeLeft - dt);
 
@@ -148,9 +168,11 @@ namespace GuessWhoFarted
             if (Result != MatchResult.None) return;
             Result = result;
             endTime = Time.time + returnToLobbyDelay;
-            Session.LastResult = ResultText;
+            Session.LastResult = Summary;
             Sfx.Play2D(Sfx.Bell, 1f);
         }
+
+        public string Summary => ResultText.Split('\n')[0] + "\n" + ScoreLine;
 
         public string ResultText
         {
@@ -159,7 +181,7 @@ namespace GuessWhoFarted
                 switch (Result)
                 {
                     case MatchResult.StudentsWinGas: return "STUDENTS WIN!\nThe classroom is full of gas";
-                    case MatchResult.StudentsWinFired: return "STUDENTS WIN!\nThe teacher punished 5 innocent students and got fired";
+                    case MatchResult.StudentsWinFired: return "STUDENTS WIN!\nTeacher fired for 5 mistakes";
                     case MatchResult.TeacherWinsTime: return "TEACHER WINS!\nThe class lasted until the bell";
                     case MatchResult.TeacherWinsTasks: return "TEACHER WINS!\nAll the teacher's tasks are done";
                     default: return string.Empty;

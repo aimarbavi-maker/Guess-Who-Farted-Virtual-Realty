@@ -102,6 +102,7 @@ namespace GuessWhoFarted
                 case SharedSound.Wrong: Sfx.PlayAt(Sfx.Wrong, position, 0.6f, 0f, 3f); break;
                 case SharedSound.Ruler: Sfx.PlayAt(Sfx.Ruler, position, 1f); break;
             }
+            if (cloud) BotStudent.NoteFart(position);
             if (cloud && gasCloudPrefab != null) Instantiate(gasCloudPrefab, position, Quaternion.identity);
         }
 

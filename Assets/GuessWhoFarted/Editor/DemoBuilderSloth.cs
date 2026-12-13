@@ -93,7 +93,7 @@ namespace GuessWhoFarted.EditorTools
                 target.SetParent(root.transform, false);
                 var wrist = FindDeep(model.transform, "Wrist." + side);
                 target.position = wrist.position;
-                var hint = new GameObject("Hint").transform;
+                var hint = new GameObject("ElbowHint." + side).transform;
                 hint.SetParent(model.transform, false);
                 hint.localPosition = new Vector3(x * 0.75f, -0.4f, 0.05f); // elbows out and down, like resting on a desk
                 var c = go.AddComponent<TwoBoneIKConstraint>();

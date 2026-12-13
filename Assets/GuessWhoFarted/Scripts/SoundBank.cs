@@ -41,11 +41,11 @@ namespace GuessWhoFarted
         public static AudioClip Window => Bank != null ? Bank.window : null;
 
         /// <summary>Plays a clip at a point in the world, with a little random pitch.</summary>
-        public static void PlayAt(AudioClip clip, Vector3 position, float volume = 1f, float pitchJitter = 0.08f, float maxDistance = 15f)
+        public static void PlayAt(AudioClip clip, Vector3 position, float volume = 1f, float pitchJitter = 0.08f, float maxDistance = 15f, Vector3? clue = null)
         {
             if (clip == null) return;
             if (Bank != null && (System.Array.IndexOf(Bank.farts, clip) >= 0 || System.Array.IndexOf(Bank.coughs, clip) >= 0))
-                NoiseIndicator.Show(position);
+                NoiseIndicator.Show(clue ?? position);
             var go = new GameObject("OneShot " + clip.name);
             go.transform.position = position;
             var source = go.AddComponent<AudioSource>();

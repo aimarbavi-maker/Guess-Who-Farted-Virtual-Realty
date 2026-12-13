@@ -85,6 +85,8 @@ namespace GuessWhoFarted
         float walkSpeed;
         float nextInvestigateTime;
         float noiseConfidence;
+        float workRemaining = -1f;
+        readonly List<StudentIdentity> suspects = new List<StudentIdentity>();
         StudentIdentity chaseTarget;
         Vector3 lookTarget;
 
@@ -150,7 +152,8 @@ namespace GuessWhoFarted
                     if (Arrived())
                     {
                         state = State.Working;
-                        stateEndTime = Time.time + (Current != null ? Current.workSeconds : 1f);
+                        stateEndTime = Time.time + (workRemaining >= 0f ? workRemaining : Current != null ? Current.workSeconds : 1f);
+                        workRemaining = -1f;
                         if (Current != null && Current.lookAt != null) lookTarget = Current.lookAt.position;
                     }
                     break;
@@ -231,8 +234,9 @@ namespace GuessWhoFarted
         void DecaySuspicion()
         {
             if (suspicion.Count == 0) return;
-            var keys = new List<StudentIdentity>(suspicion.Keys);
-            foreach (var k in keys)
+            suspects.Clear();
+            foreach (var student in suspicion.Keys) suspects.Add(student);
+            foreach (var k in suspects)
                 suspicion[k] = Mathf.Max(0f, suspicion[k] - suspicionDecayPerSecond * Time.deltaTime);
         }
 
@@ -244,10 +248,18 @@ namespace GuessWhoFarted
                 if (pair.Key != null && !pair.Key.IsOut && pair.Value >= bestValue) { best = pair.Key; bestValue = pair.Value; }
             if (best == null) return;
 
+            PauseWork();
             chaseTarget = best;
             state = State.Chasing;
             stateEndTime = Time.time + chaseGiveUpSeconds;
             agent.speed = chaseSpeed;
+        }
+
+        void PauseWork()
+        {
+            if (state != State.Working || Current == null) return;
+            workRemaining = Mathf.Max(0f, stateEndTime - Time.time);
+            if (Current.computer != null) Current.computer.ShowBotProgress(-1f);
         }
 
         void EndChase()
@@ -357,9 +369,10 @@ namespace GuessWhoFarted
             }
 
             // How sure the teacher can be when sniffing: seen > heard clearly > covered by a cough.
-            noiseConfidence = seen ? 0.95f : (amount >= 10f ? 0.8f : 0.45f);
             if ((state == State.Walking || state == State.Working) && amount >= 5f && Time.time >= nextInvestigateTime)
             {
+                PauseWork();
+                noiseConfidence = seen ? 0.95f : (amount >= 10f ? 0.8f : 0.45f);
                 nextInvestigateTime = Time.time + investigateCooldown;
                 lookTarget = position;
                 Vector3 toward = Vector3.MoveTowards(transform.position, position, Mathf.Max(0f, distance - 1.5f));
