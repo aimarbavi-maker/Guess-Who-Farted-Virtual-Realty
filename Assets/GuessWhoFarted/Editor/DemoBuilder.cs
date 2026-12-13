@@ -729,24 +729,26 @@ namespace GuessWhoFarted.EditorTools
             BuildLobbyCamera(env, new Vector3(-3.2f, 0f, 8.6f + F), 160f, new Vector3(-W / 2f + 0.06f, 2.4f, -0.5f + F), -90f);
 
             float wallZ = D / 2f - 0.06f;
-            var title = Text("Title", env, new Vector3(0f, 2.8f, wallZ), "GUESS WHO FARTED", 6f, new Vector2(8f, 0.8f));
+            var title = Text("Title", env, new Vector3(0f, 3.35f, wallZ), "GUESS WHO FARTED", 6f, new Vector2(8f, 0.8f));
             title.color = new Color(1f, 0.85f, 0.25f);
-            var countdownCard = Sign(env, "CountdownCard", new Vector3(0f, 2.22f, wallZ), 0f);
+            var countdownCard = Sign(env, "CountdownCard", new Vector3(0f, 2.75f, wallZ), 0f);
             Panel(countdownCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(4.2f, 0.55f), PanelSprite, PanelColor, 0.2f);
             var countdown = PanelText("Countdown", countdownCard, Vector3.zero, "Touch START to play", 3.2f, new Vector2(4f, 0.5f));
 
             HelpCard(env, "Help Student", new Vector3(-2.15f, 1.15f, wallZ), 0f, "STUDENT", "blue", new[]
             {
                 ("quest_trigger_right", "Right trigger: fart"),
-                ("", "Cover your mouth right away: it sounds like a cough"),
+                ("", "Cover mouth: sounds like a cough"),
+                ("", "Fart in a classmate's cough: +2%"),
                 ("", "Ruler hit: 1 minute out of class"),
             });
             HelpCard(env, "Help Teacher", new Vector3(2.15f, 1.15f, wallZ), 0f, "TEACHER", "yellow", new[]
             {
                 ("", "Hit the farter with your ruler"),
+                ("", "Look at a student up close to sniff"),
                 ("", "Open the windows to let the gas out"),
-                ("quest_grip_right", "Grip: pick up folders, poke keys with your finger"),
-                ("", "Punish 5 innocents and you're fired"),
+                ("quest_grip_right", "Grip: pick up folders, poke keys"),
+                ("", "Hit 5 innocents: you're fired"),
             });
 
             var lastCard = Sign(env, "LastResultCard", new Vector3(-W / 2f + 0.06f, 2.1f, 6.4f + F), -90f);

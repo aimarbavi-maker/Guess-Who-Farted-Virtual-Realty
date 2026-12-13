@@ -103,6 +103,7 @@ namespace GuessWhoFarted
                 {
                     if (other.IsOwner || (nextNetHit.TryGetValue(other, out float n) && Time.time < n)) continue;
                     nextNetHit[other] = Time.time + hitCooldownPerStudent;
+                    Haptics.Pulse(true, 0.9f, 0.12f);
                     Sfx.PlayAt(Sfx.Ruler, tip, 1f);
                     NetPlayer.Share(SharedSound.Ruler, tip);
                     other.HitRpc();
@@ -112,6 +113,7 @@ namespace GuessWhoFarted
                 if (student == null || student.isPlayer || student.IsOut) continue;
                 if (nextHitTime.TryGetValue(student, out float t) && Time.time < t) continue;
                 nextHitTime[student] = Time.time + hitCooldownPerStudent;
+                Haptics.Pulse(true, 0.9f, 0.12f);
                 gm.TeacherHit(student);
                 NetPlayer.Share(SharedSound.Ruler, student.HeadPosition);
             }

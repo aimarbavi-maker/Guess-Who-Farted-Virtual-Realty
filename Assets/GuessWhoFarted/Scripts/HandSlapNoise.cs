@@ -25,15 +25,17 @@ namespace GuessWhoFarted
             Vector3 left = player.leftHandTransform.position;
             Vector3 right = player.rightHandTransform.position;
 
-            Check(player.wasLeftHandTouching, ref wasLeftTouching, (left - lastLeft).magnitude / dt, player.leftHandFollower.position);
-            Check(player.wasRightHandTouching, ref wasRightTouching, (right - lastRight).magnitude / dt, player.rightHandFollower.position);
+            Check(player.wasLeftHandTouching, ref wasLeftTouching, (left - lastLeft).magnitude / dt, player.leftHandFollower.position, false);
+            Check(player.wasRightHandTouching, ref wasRightTouching, (right - lastRight).magnitude / dt, player.rightHandFollower.position, true);
 
             lastLeft = left;
             lastRight = right;
         }
 
-        void Check(bool touching, ref bool wasTouching, float speed, Vector3 position)
+        void Check(bool touching, ref bool wasTouching, float speed, Vector3 position, bool isRight)
         {
+            // A small tap in the controller every time the hand touches something, stronger when it hits hard.
+            if (touching && !wasTouching) Haptics.Pulse(isRight, Mathf.Lerp(0.08f, 0.45f, speed / 4f), 0.03f);
             if (touching && !wasTouching && speed > slapSpeed)
             {
                 Sfx.PlayAt(Sfx.Slap, position, 0.7f);

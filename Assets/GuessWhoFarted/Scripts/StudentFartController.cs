@@ -126,6 +126,8 @@ namespace GuessWhoFarted
         bool Release(GameManager gm, out Vector3 seat)
         {
             lastFartTime = Time.time;
+            Haptics.Pulse(true, 0.5f, 0.3f); // a rumble to feel your own fart
+            Haptics.Pulse(false, 0.5f, 0.3f);
             bool hidden = gm != null && gm.Class.CanHide(head.position);
             if (identity != null) identity.RegisterFart();
             if (gm != null)

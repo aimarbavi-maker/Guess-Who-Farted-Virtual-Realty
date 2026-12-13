@@ -50,8 +50,12 @@ namespace GuessWhoFarted.EditorTools
                 foreach (float side in new[] { -1f, 1f })
                     FoamBlock(l, "Curb", new Vector3(x + side * (laneW / 2f + 0.08f), 0f, (startZ + endZ) / 2f), new Vector3(0.16f, 0.12f, length), 2);
 
-                Gate(l, x, startZ, laneW, names[lane], c);
+                var timer = l.gameObject.AddComponent<CourseTimer>();
+                timer.laneName = names[lane];
+                timer.signs = Gate(l, x, startZ, laneW, names[lane], c);
                 Gate(l, x, endZ, laneW, "FINISH", c);
+                GateTrigger(l, timer, false, x, startZ, laneW);
+                GateTrigger(l, timer, true, x, endZ, laneW);
 
                 Vector3 P(float dx, float dz) => new Vector3(x + dx, 0f, startZ - dz);
                 float w = laneW - 0.2f;
@@ -101,8 +105,24 @@ namespace GuessWhoFarted.EditorTools
         }
 
         /// <summary>A gate over a lane: two posts, a crossbar and a sign on it, read from the lobby side.</summary>
-        static void Gate(Transform parent, float x, float z, float laneW, string label, int color)
+        /// <summary>An invisible trigger across the lane at a gate, for the course timer.</summary>
+        static void GateTrigger(Transform parent, CourseTimer timer, bool finish, float x, float z, float laneW)
         {
+            var go = new GameObject(finish ? "Finish Trigger" : "Start Trigger");
+            go.transform.SetParent(parent, false);
+            go.transform.position = new Vector3(x, 1f, z);
+            go.layer = 2; // Ignore Raycast: the gorilla hands (Default layer only) must not grab an invisible wall
+            var box = go.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = new Vector3(laneW, 2f, 0.3f);
+            var gate = go.AddComponent<CourseGate>();
+            gate.timer = timer;
+            gate.finish = finish;
+        }
+
+        static TMPro.TextMeshPro[] Gate(Transform parent, float x, float z, float laneW, string label, int color)
+        {
+            var texts = new System.Collections.Generic.List<TMPro.TextMeshPro>();
             const float h = 2.2f;
             foreach (float side in new[] { -1f, 1f })
                 FoamBlock(parent, "Gate Post", new Vector3(x + side * (laneW / 2f + 0.2f), 0f, z), new Vector3(0.2f, h, 0.2f), 2);
@@ -112,7 +132,9 @@ namespace GuessWhoFarted.EditorTools
                 var sign = Sign(parent, "Gate Sign", new Vector3(x, h + 0.25f, z + (yaw == 180f ? 0.11f : -0.11f)), yaw);
                 var t = PanelText("Label", sign, Vector3.zero, label, 3f, new Vector2(laneW, 0.45f));
                 t.color = Color.white;
+                texts.Add(t);
             }
+            return texts.ToArray();
         }
     }
 }

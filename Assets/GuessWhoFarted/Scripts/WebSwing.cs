@@ -191,11 +191,7 @@ namespace GuessWhoFarted
             Haptic(web.isRight, 0.3f, 0.04f);
         }
 
-        static void Haptic(bool isRight, float amplitude, float seconds)
-        {
-            var device = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(isRight ? UnityEngine.XR.XRNode.RightHand : UnityEngine.XR.XRNode.LeftHand);
-            if (device.isValid) device.SendHapticImpulse(0u, amplitude, seconds);
-        }
+        static void Haptic(bool isRight, float amplitude, float seconds) => Haptics.Pulse(isRight, amplitude, seconds);
 
         void FixedUpdate()
         {
