@@ -368,6 +368,11 @@ namespace GuessWhoFarted.EditorTools
             web.leftAction = Action("Web Left", InputActionType.Value, "<XRController>{LeftHand}/{Trigger}");
             web.lineMaterial = Mat("Web", new Color(0.95f, 0.95f, 0.95f));
 
+            // Test menu: realistic graphics (HDR, sun and shadows).
+            var realistic = rig.AddComponent<RealisticGraphics>();
+            realistic.realisticPipeline = RealisticPipeline();
+            realistic.profile = RealisticProfile();
+
             rig.AddComponent<HandSlapNoise>();
             rig.AddComponent<XRPerformance>();
 
@@ -550,7 +555,8 @@ namespace GuessWhoFarted.EditorTools
             var page3 = Page("Page 3");
             y = 0.12f;
             menu.cameraModeButton = MenuButton(page3, y, "3rd person distance", "blue", out menu.cameraModeLabel, out _); y -= step;
-            menu.webButton = MenuButton(page3, y, "Web swing", "red", out menu.webLabel, out menu.webBackground);
+            menu.webButton = MenuButton(page3, y, "Web swing", "red", out menu.webLabel, out menu.webBackground); y -= step;
+            menu.realisticButton = MenuButton(page3, y, "Realistic graphics", "red", out menu.realisticLabel, out menu.realisticBackground);
             menu.mainPages = new[] { page1.gameObject, page2.gameObject, page3.gameObject };
             float arrowsY = 0.12f - step * 5.3f;
             menu.prevPageButton = MenuButton(main, arrowsY, "<", "yellow", out var prevLabel, out _, -0.11f, 0.07f);
