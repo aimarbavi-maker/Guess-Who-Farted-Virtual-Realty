@@ -51,6 +51,8 @@ namespace GuessWhoFarted
 
         bool spinning;
         float needleAngle, redStart, spinEnd, nextFakeCough;
+        float spinSpeed; // this spin's speed and direction (changes every time so you can't learn the timing)
+        bool resolving;  // the 1 second wait between stopping the needle and the fart
         Texture2D diskTexture;
 
         void OnEnable() { fartAction.action?.Enable(); coverAction.action?.Enable(); coughAction.action?.Enable(); }
@@ -69,12 +71,12 @@ namespace GuessWhoFarted
             bool aPressed = coverAction.action != null && coverAction.action.WasPressedThisFrame();
             if (spinning)
             {
-                needleAngle = Mathf.Repeat(needleAngle + needleSpeed * 360f * Time.deltaTime, 360f);
+                needleAngle = Mathf.Repeat(needleAngle + spinSpeed * 360f * Time.deltaTime, 360f);
                 if (needle != null) needle.localRotation = Quaternion.Euler(0f, 0f, -needleAngle); // clockwise as you look at it
-                if (aPressed) CoveredFart(gm, OnRed());
-                else if (Time.time > spinEnd) CoveredFart(gm, false); // took too long: it slips out
+                if (aPressed) StartCoroutine(DelayedFart(gm, OnRed()));
+                else if (Time.time > spinEnd) StartCoroutine(DelayedFart(gm, false)); // took too long: it slips out
             }
-            else if (aPressed && Ready) StartRoulette();
+            else if (aPressed && Ready && !resolving) StartRoulette();
 
             if (coughAction.action != null && coughAction.action.WasPressedThisFrame() && Time.time >= nextFakeCough) FakeCough();
         }
@@ -85,8 +87,10 @@ namespace GuessWhoFarted
             spinning = true;
             spinEnd = Time.time + rouletteTimeout;
             needleAngle = Random.Range(0f, 360f);
-            // The red spot is never right next to where the needle starts.
-            redStart = Mathf.Repeat(needleAngle + Random.Range(90f, 270f), 360f);
+            // Random speed and direction, and the red spot anywhere (never right next to where the
+            // needle starts), so the timing can't be learned.
+            spinSpeed = needleSpeed * Random.Range(0.75f, 1.35f) * (Random.value < 0.5f ? -1f : 1f);
+            redStart = Mathf.Repeat(needleAngle + Random.Range(70f, 290f - redSpot), 360f);
             DrawDisk();
             roulette.SetActive(true);
         }
@@ -98,6 +102,18 @@ namespace GuessWhoFarted
         }
 
         bool OnRed() => Mathf.Repeat(needleAngle - redStart, 360f) <= redSpot;
+
+        /// <summary>Stops the needle, waits a second, then the fart comes out with a hit or miss sound.</summary>
+        IEnumerator DelayedFart(GameManager gm, bool covered)
+        {
+            spinning = false; // the needle stays where you stopped it for a moment
+            resolving = true;
+            lastFartTime = Time.time;
+            yield return new WaitForSeconds(1f);
+            resolving = false;
+            CoveredFart(gm, covered);
+            if (head != null) Sfx.PlayAt(covered ? Sfx.Correct : Sfx.Wrong, head.position, 0.6f, 0f, 3f);
+        }
 
         void CoveredFart(GameManager gm, bool covered)
         {

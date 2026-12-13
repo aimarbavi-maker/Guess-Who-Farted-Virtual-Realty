@@ -2,19 +2,36 @@ using UnityEngine;
 
 namespace GuessWhoFarted
 {
-    /// <summary>Trampoline / bouncy castle: when the player's body drops onto it, they are thrown up.</summary>
+    /// <summary>
+    /// Trampoline / bouncy castle: when the player lands on it (body or hands), they are thrown up.
+    /// The hands count too, because a legless player touches the surface with their hands while the
+    /// body stays high above it.
+    /// </summary>
     [RequireComponent(typeof(BoxCollider))]
     public class Bouncer : MonoBehaviour
     {
         public float bounceSpeed = 9f;
         float nextBounce;
+        BoxCollider zone;
 
-        void OnTriggerEnter(Collider other) => Bounce(other);
-        void OnTriggerStay(Collider other) => Bounce(other);
+        void Awake() => zone = GetComponent<BoxCollider>();
 
-        void Bounce(Collider other)
+        void OnTriggerEnter(Collider other) => Bounce(other.attachedRigidbody);
+        void OnTriggerStay(Collider other) => Bounce(other.attachedRigidbody);
+
+        void Update()
         {
-            var body = other.attachedRigidbody;
+            var player = GorillaLocomotion.Player.Instance;
+            if (player == null || zone == null) return;
+            var bounds = zone.bounds;
+            bounds.Expand(0.15f);
+            bool hand = (player.wasLeftHandTouching && player.leftHandFollower != null && bounds.Contains(player.leftHandFollower.position))
+                     || (player.wasRightHandTouching && player.rightHandFollower != null && bounds.Contains(player.rightHandFollower.position));
+            if (hand) Bounce(player.GetComponent<Rigidbody>());
+        }
+
+        void Bounce(Rigidbody body)
+        {
             if (body == null || Time.time < nextBounce) return;
             var player = GorillaLocomotion.Player.Instance;
             if (player == null || body.gameObject != player.gameObject) return;

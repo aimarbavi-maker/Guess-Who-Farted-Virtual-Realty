@@ -40,6 +40,7 @@ namespace GuessWhoFarted
             [System.NonSerialized] public Vector3[] curlAxes;
             [System.NonSerialized] public int[] curlGroup; // 0 index (trigger), 1 other fingers (grip), 2 thumb (grip)
             [System.NonSerialized] public float triggerValue, gripValue;
+            [System.NonSerialized] public float reachScale = 1f;
         }
 
         public Hand left = new Hand { isLeft = true };
@@ -54,6 +55,8 @@ namespace GuessWhoFarted
         [Tooltip("Fingers stay a little bent even when nothing is pressed.")]
         public float restCurl = 0.15f;
         public float fingerSpeed = 18f;
+        [Tooltip("Open the sloth's hooked claws at rest and close all three digits on grip.")]
+        public bool slothGrip;
         [Tooltip("Hand size compared with the original model (smaller hands cover less of the view).")]
         public float handScale = 0.7f;
 
@@ -120,7 +123,7 @@ namespace GuessWhoFarted
         // One bone per finger: the wrist carries the whole hand.
         static void PrepareWrist(Hand h)
         {
-            Vector3 forward = (h.index1.position - h.wrist.position).normalized;
+            Vector3 forward = ((h.index1.position + h.pinky1.position) * 0.5f - h.wrist.position).normalized;
             Vector3 thumbSide = (h.index1.position - h.pinky1.position).normalized;
             Vector3 back = h.isLeft ? Vector3.Cross(forward, thumbSide) : Vector3.Cross(thumbSide, forward);
             back = Quaternion.LookRotation(forward, back) * Vector3.up;
@@ -142,10 +145,12 @@ namespace GuessWhoFarted
             h.curlRest = new Quaternion[bones.Count];
             h.curlAxes = new Vector3[bones.Count];
             Vector3 fingerAxis = Vector3.Cross(back, forward);
+            // Mirrored hands need opposite rotation signs to fold both thumbs into the palm.
+            Vector3 thumbAxis = h.isLeft ? -back : back;
             for (int i = 0; i < bones.Count; i++)
             {
                 var b = bones[i];
-                Vector3 axis = groups[i] == 2 ? -back : fingerAxis; // the thumb folds across the palm
+                Vector3 axis = groups[i] == 2 ? thumbAxis : fingerAxis; // the thumb folds across the palm
                 h.curlAxes[i] = Quaternion.Inverse(b.rotation) * axis;
                 h.curlRest[i] = b.localRotation;
             }
@@ -160,23 +165,24 @@ namespace GuessWhoFarted
 
         const float LongArmScale = 1.5f;
 
-        // Long arms (test menu): after the Animator and the IK rig have posed the arm, the upper arm
-        // bone grows, so the whole arm and hand are bigger. The IK target was pulled in by the same
-        // amount (see Place), so the grown hand still lands on the real hand.
-        float ApplyArmScale()
-        {
-            float s = Session.LongArms ? LongArmScale : 1f;
-            if (left.upperArm != null) left.upperArm.localScale = Vector3.one * s;
-            if (right.upperArm != null) right.upperArm.localScale = Vector3.one * s;
-            return s;
-        }
-
         void Place(Hand h)
         {
             if (h.follow == null || h.ikTarget == null) return;
             Vector3 wrist = h.follow.TransformPoint(wristOffset);
-            if (Session.LongArms && h.upperArm != null)
-                wrist = h.upperArm.position + (wrist - h.upperArm.position) / LongArmScale;
+            h.reachScale = Session.LongArms ? LongArmScale : 1f;
+            if (h.upperArm != null)
+            {
+                Vector3 reach = wrist - h.upperArm.position;
+                // Compensate for the smaller avatar only at full extension.
+                if (h.wrist != null)
+                {
+                    float length = (h.wrist.localPosition.magnitude + h.wrist.parent.localPosition.magnitude)
+                        * h.upperArm.parent.lossyScale.y;
+                    if (length > 0.001f)
+                        h.reachScale = Mathf.Max(h.reachScale, Mathf.Min(LongArmScale, reach.magnitude / length));
+                }
+                wrist = h.upperArm.position + reach / h.reachScale;
+            }
             h.ikTarget.SetPositionAndRotation(wrist, h.follow.rotation * Quaternion.Euler(handTilt));
             float dt = Time.deltaTime * fingerSpeed;
             h.triggerValue = Mathf.Lerp(h.triggerValue, Read(h.trigger), Mathf.Clamp01(dt));
@@ -189,11 +195,8 @@ namespace GuessWhoFarted
             return a != null && a.enabled ? Mathf.Clamp01(a.ReadValue<float>()) : 0f;
         }
 
-        float armScale = 1f;
-
         void LateUpdate()
         {
-            armScale = ApplyArmScale();
             Pose(left);
             Pose(right);
         }
@@ -201,12 +204,13 @@ namespace GuessWhoFarted
         void Pose(Hand h)
         {
             if (h.roots == null || h.ikTarget == null) return;
+            if (h.upperArm != null) h.upperArm.localScale = Vector3.one * h.reachScale;
             // Turn the hand to match the controller (all fingers share the wrist).
             var frame = h.ikTarget.rotation;
             for (int i = 0; i < h.roots.Length; i++)
             {
                 h.roots[i].rotation = frame * h.rootOffsets[i];
-                h.roots[i].localScale = Vector3.one * (handScale / armScale); // long arms keep the same hand size; all fingers start at the wrist, so this shrinks the hand around it
+                h.roots[i].localScale = Vector3.one * (handScale / h.reachScale); // long arms keep the same hand size; all fingers start at the wrist, so this shrinks the hand around it
             }
 
             for (int i = 0; i < h.curlBones.Length; i++)
@@ -216,6 +220,13 @@ namespace GuessWhoFarted
                 amount = Mathf.Lerp(restCurl, 1f, amount);
                 float angle = (h.curlGroup[i] == 2 ? thumbCurl : fingerCurl) * amount;
                 if (h.wrist != null) angle *= h.curlGroup[i] == 2 ? 0.8f : 0.6f; // the bend is shared by 2-3 joints
+                if (slothGrip && h.curlGroup[i] != 2)
+                {
+                    // The bind pose already hooks the claws. Unroll each joint at rest.
+                    float openAngle = (b == h.index1 || b == h.pinky1) ? -17f : -39f;
+                    float squeeze = h.curlGroup[i] == 0 ? Mathf.Max(h.triggerValue, h.gripValue) : h.gripValue;
+                    angle = Mathf.Lerp(openAngle, fingerCurl * 0.6f, squeeze);
+                }
                 bool isRoot = System.Array.IndexOf(h.roots, b) >= 0;
                 var baseRot = isRoot ? b.localRotation : h.curlRest[i];
                 // The first bone of each finger runs inside the palm: bend it less.

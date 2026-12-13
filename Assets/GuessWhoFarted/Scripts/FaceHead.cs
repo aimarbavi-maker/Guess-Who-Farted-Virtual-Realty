@@ -18,6 +18,8 @@ namespace GuessWhoFarted
         public bool turnWithHand;
         [Tooltip("With turnWithHand: offset from the hand in the hand's own space (x right, y up, z forward), in metres.")]
         public Vector3 handOffset = new Vector3(0f, 0.12f, 0.08f);
+        [Tooltip("With turnWithHand: how the panel leans compared with the controller. A relaxed grip points the controller up a bit, so this tips the panel forward the same amount to look straight.")]
+        public Vector3 handTilt = new Vector3(40f, 0f, 0f);
 
         static Transform Eyes()
         {
@@ -32,8 +34,9 @@ namespace GuessWhoFarted
             {
                 // Rigidly on the hand: moves and turns with it, like holding a card.
                 float hs = anchor.lossyScale.y;
-                transform.rotation = anchor.rotation;
-                transform.position = anchor.position + anchor.rotation * handOffset * hs;
+                var frame = anchor.rotation * Quaternion.Euler(handTilt);
+                transform.rotation = frame;
+                transform.position = anchor.position + frame * handOffset * hs;
                 return;
             }
             var eyes = Eyes();

@@ -324,15 +324,16 @@ namespace GuessWhoFarted.EditorTools
             player.rightHandFollower = rightFollower;
             player.leftHandTransform = left.transform;
             player.rightHandTransform = right.transform;
-            // Same values as up to version 8 (esti preferred them over the faster v9/v10 tuning).
+            // A little faster than the original values (v12), but still smooth: 8 frames of history keep
+            // running steady, and a lower velocity limit lets short arm swings along the floor count.
             player.velocityHistorySize = 8;
             player.maxArmLength = 1.5f;
             player.unStickDistance = 1f;
-            player.velocityLimit = 0.4f;
-            player.maxJumpSpeed = 6.5f;
-            player.jumpMultiplier = 1.1f;
+            player.velocityLimit = 0.35f;
+            player.maxJumpSpeed = 7.1f;
+            player.jumpMultiplier = 1.22f;
             player.minimumRaycastDistance = 0.05f;
-            player.defaultSlideFactor = 0.03f;
+            player.defaultSlideFactor = 0.015f; // hands grip the floor more (esti: running should feel stuck to the ground)
             player.defaultPrecision = 0.995f;
             player.locomotionEnabledLayers = 1 << 0; // Default layer only
 
@@ -371,9 +372,9 @@ namespace GuessWhoFarted.EditorTools
             rig.AddComponent<XRPerformance>();
 
             // Own legless body (Gorilla Tag style): student with backpack, or teacher.
-            // Own body: esti's gorilla model (own textures) with IK arms and moving fingers.
-            var studentBody = EstiGorillaBodyFor(rig.transform, camGo.transform, "StudentBody", leftFollower, rightFollower, false);
-            var teacherBody = EstiGorillaBodyFor(rig.transform, camGo.transform, "TeacherBody", leftFollower, rightFollower, true);
+            // Sloth with tracked wrists and articulated claws.
+            var studentBody = SlothBodyFor(rig.transform, camGo.transform, "StudentBody", leftFollower, rightFollower, false);
+            var teacherBody = SlothBodyFor(rig.transform, camGo.transform, "TeacherBody", leftFollower, rightFollower, true);
             // The character's own arms and hands replace the floating hand models.
             foreach (var follower in new[] { leftFollower, rightFollower })
                 foreach (var r in follower.GetComponentsInChildren<Renderer>(true))
@@ -388,13 +389,9 @@ namespace GuessWhoFarted.EditorTools
             rigGlue.rightHand = right.transform;
             rigGlue.flyAction = Action("Fly", InputActionType.Button, "<XRController>{RightHand}/{GripButton}");
 
-            // Left wrist panel
-            var wrist = new GameObject("WristPanel");
-            wrist.transform.SetParent(left.transform, false);
-            wrist.transform.localPosition = new Vector3(0f, 0.06f, -0.06f);
-            wrist.AddComponent<FaceHead>();
-            Panel(wrist.transform, "Backing", new Vector3(0f, 0f, 0.002f), new Vector2(0.15f, 0.15f), PanelSprite, PanelColor, 0.018f);
-            var wristText = Text("WristText", wrist.transform, Vector3.zero, "", 0.11f, new Vector2(0.13f, 0.13f));
+            // Watch on the left wrist with the match stats. It turns with the arm and its screen only
+            // lights up when you lift it to look at it.
+            var wrist = BuildWatch(leftFollower, out var wristText);
             var display = wrist.AddComponent<WristDisplay>();
             display.text = wristText;
             display.fartController = fart;
@@ -455,6 +452,41 @@ namespace GuessWhoFarted.EditorTools
             SetLayerRecursive(follower, PlayerLayer);
             follower.AddComponent<HandVisualFollow>().controller = controller;
             return follower.transform;
+        }
+
+        static GameObject BuildWatch(Transform leftHand, out TextMeshPro text)
+        {
+            var watch = new GameObject("Watch");
+            watch.transform.SetParent(leftHand, false);
+            // On the back of the wrist, a little towards the outside of the arm, face out.
+            Vector3 along = Vector3.forward;                                                    // towards the fingers
+            Vector3 normal = new Vector3(-Mathf.Sin(25f * Mathf.Deg2Rad), Mathf.Cos(25f * Mathf.Deg2Rad), 0f); // out of the wrist
+            var rot = Quaternion.LookRotation(-normal, Vector3.Cross(along, normal));          // text reads across the arm
+            Vector3 pos = new Vector3(0f, 0f, -0.1f) + normal * 0.045f;
+            var face = watch.AddComponent<FaceHead>();
+            face.anchor = leftHand;
+            face.turnWithHand = true;
+            face.handTilt = rot.eulerAngles;
+            face.handOffset = Quaternion.Inverse(rot) * pos;
+
+            var dark = Mat("WatchCase", new Color(0.12f, 0.12f, 0.14f), false, 0.7f);
+            var strap = Mat("WatchStrap", new Color(0.85f, 0.25f, 0.2f), false, 0.3f);
+            // Strap across the arm (local x), case and screen facing out (local -z).
+            Prim(PrimitiveType.Cube, "Strap", watch.transform, new Vector3(0f, 0f, 0.012f), new Vector3(0.16f, 0.045f, 0.012f), strap);
+            Panel(watch.transform, "Case", new Vector3(0f, 0f, 0.002f), new Vector2(0.085f, 0.085f), PanelSprite, new Color(0.12f, 0.12f, 0.14f), 0.02f);
+            var screenOff = Panel(watch.transform, "Screen Off", new Vector3(0f, 0f, 0f), new Vector2(0.074f, 0.074f), PanelSprite, new Color(0.03f, 0.03f, 0.05f), 0.016f, 1);
+            var screen = new GameObject("Screen");
+            screen.transform.SetParent(watch.transform, false);
+            Panel(screen.transform, "Glow", new Vector3(0f, 0f, -0.0005f), new Vector2(0.074f, 0.074f), PanelSprite, new Color(0.08f, 0.16f, 0.22f), 0.016f, 2);
+            text = Text("WristText", screen.transform, new Vector3(0f, 0f, -0.001f), "", 0.05f, new Vector2(0.066f, 0.066f));
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 0.03f;
+            text.fontSizeMax = 0.1f;
+            text.sortingOrder = 3;
+            foreach (var c in watch.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            var glance = watch.AddComponent<WatchGlance>();
+            glance.screen = screen;
+            return watch;
         }
 
         static void BuildModMenu(Transform leftHand)
@@ -546,11 +578,11 @@ namespace GuessWhoFarted.EditorTools
         {
             var root = new GameObject("Cough Roulette");
             root.transform.SetParent(rightController, false);
-            // Floats just above the gorilla's right hand, facing your eyes (not tied to how the controller is turned).
+            // On the hand and turning with it, straight when the controller is held in a relaxed grip.
             var face = root.AddComponent<FaceHead>();
             face.anchor = rightController;
             face.turnWithHand = true;
-            face.handOffset = new Vector3(0f, 0.09f, 0.06f);
+            face.handOffset = new Vector3(0f, 0.15f, 0.04f);
 
             string matPath = $"{Gen}/M_Roulette.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
@@ -1499,9 +1531,21 @@ namespace GuessWhoFarted.EditorTools
 
             if (collider)
             {
-                var box = go.AddComponent<BoxCollider>();
-                box.center = lb.center;
-                box.size = lb.size;
+                if (size >= 0.5f)
+                {
+                    // Big furniture and playground pieces: collide with their real shape (a box around the
+                    // whole model left invisible walls, e.g. above trampolines and under tables).
+                    if (AssetImporter.GetAtPath(path) is ModelImporter mi && !mi.isReadable) { mi.isReadable = true; mi.SaveAndReimport(); }
+                    foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
+                        if (mf.sharedMesh != null) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                }
+                else
+                {
+                    // Small props (some are picked up and thrown): a simple box.
+                    var box = go.AddComponent<BoxCollider>();
+                    box.center = lb.center;
+                    box.size = lb.size;
+                }
                 // Furniture blocks the teacher but is never walked on (chairs are low enough to count as a step).
                 var modifier = go.AddComponent<NavMeshModifier>();
                 modifier.overrideArea = true;

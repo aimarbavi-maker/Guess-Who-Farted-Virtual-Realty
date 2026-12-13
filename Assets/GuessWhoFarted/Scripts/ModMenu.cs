@@ -71,10 +71,14 @@ namespace GuessWhoFarted
         static readonly float[] Sizes = { 1f, 1.5f, 0.5f };
         static readonly float[] Distances = { 1.8f, 2.8f, 1.1f };
         int page;
+        [Tooltip("The menu closes by itself after this many seconds without pressing anything.")]
+        public float autoHideSeconds = 10f;
+        float lastUsed;
 
         void Awake()
         {
             panel.SetActive(false);
+            foreach (var b in panel.GetComponentsInChildren<HandButton>(true)) b.onPressed.AddListener(() => lastUsed = Time.time);
             roleButton.onPressed.AddListener(ToggleRole);
             flyButton.onPressed.AddListener(() => { Session.Fly = !Session.Fly; Refresh(); });
             speedButton.onPressed.AddListener(NextSpeed);
@@ -129,8 +133,10 @@ namespace GuessWhoFarted
             if (toggleAction.action != null && toggleAction.action.WasPressedThisFrame())
             {
                 panel.SetActive(!panel.activeSelf);
+                lastUsed = Time.time;
                 Refresh();
             }
+            else if (panel.activeSelf && Time.time - lastUsed > autoHideSeconds) panel.SetActive(false);
         }
 
         void ShowLocker(bool locker)

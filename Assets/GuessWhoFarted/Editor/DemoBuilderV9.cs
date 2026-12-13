@@ -77,7 +77,7 @@ namespace GuessWhoFarted.EditorTools
             if (go == null) return;
             Object.DestroyImmediate(go.GetComponent<BoxCollider>());
             foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
-                mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+                if (mf.GetComponent<MeshCollider>() == null) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
         }
 
         /// <summary>Makes a model shorter (or taller) without changing its width and depth.</summary>
@@ -109,7 +109,9 @@ namespace GuessWhoFarted.EditorTools
             go.transform.position = center;
             var box = go.AddComponent<BoxCollider>();
             box.isTrigger = true;
-            box.size = size;
+            // Reaches well above the surface: the body sits high above it while the hands touch it.
+            box.size = size + new Vector3(0f, 1.2f, 0f);
+            box.center = new Vector3(0f, 0.6f, 0f);
             go.AddComponent<Bouncer>().bounceSpeed = speed;
         }
 
