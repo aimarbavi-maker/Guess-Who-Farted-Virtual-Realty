@@ -32,6 +32,8 @@ namespace GuessWhoFarted
         public SpriteRenderer cameraBackground;
         public HandButton webButton;
         public TextMeshPro webLabel;
+        public HandButton onlineButton;
+        public TextMeshPro onlineLabel;
         public SpriteRenderer webBackground;
         public HandButton realisticButton;
         public TextMeshPro realisticLabel;
@@ -94,6 +96,7 @@ namespace GuessWhoFarted
             if (sizeButton != null) sizeButton.onPressed.AddListener(NextSize);
             // "camera" buttons: your own view in third person, and how far back it is.
             if (cameraButton != null) cameraButton.onPressed.AddListener(() => { Session.ThirdPerson = !Session.ThirdPerson; Refresh(); });
+            if (onlineButton != null) onlineButton.onPressed.AddListener(() => Session.Online = !Session.Online);
             if (webButton != null) webButton.onPressed.AddListener(() => { Session.WebSwing = !Session.WebSwing; Refresh(); });
             if (realisticButton != null) realisticButton.onPressed.AddListener(() => { Session.RealisticGraphics = !Session.RealisticGraphics; Refresh(); });
             if (cameraModeButton != null) cameraModeButton.onPressed.AddListener(() =>
@@ -137,6 +140,7 @@ namespace GuessWhoFarted
 
         void Update()
         {
+            if (onlineLabel != null && panel.activeSelf) onlineLabel.text = NetSession.Status;
             if (toggleAction.action != null && toggleAction.action.WasPressedThisFrame())
             {
                 panel.SetActive(!panel.activeSelf);

@@ -9,6 +9,7 @@
     "com.unity.inputsystem": "6.7.0",
     "com.unity.learn.iet-framework": "6.0.8",
     "com.unity.pipeline": "1.1.0",
+    "com.unity.netcode.gameobjects": "2.11.0",
     "com.unity.render-pipelines.universal": "17.7.0",
     "com.unity.xr.androidxr-openxr": "1.5.0",
     "com.unity.xr.arfoundation": "6.7.1",

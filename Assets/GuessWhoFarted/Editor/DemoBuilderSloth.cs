@@ -182,5 +182,52 @@ namespace GuessWhoFarted.EditorTools
             SetLayerRecursive(root, NpcLayer);
             return root;
         }
+
+        /// <summary>
+        /// Resources/NetPlayer.prefab: the other online player, a sloth like yours whose head and hands
+        /// follow what their game sends (see <see cref="NetPlayer"/>).
+        /// </summary>
+        static void BuildNetPlayerPrefab(GasCloud cloud)
+        {
+            const float scale = 0.82f; // same as the player's sloth
+            var root = SlothBot("NetPlayer", scale, new Color(0.85f, 0.95f, 1f), null, null, null, true);
+            Object.DestroyImmediate(root.GetComponent<SlothPuppet>());
+            Object.DestroyImmediate(root.GetComponent<CapsuleCollider>());
+            var pivot = root.transform.Find("Model");
+            var model = pivot.GetChild(0);
+            model.localPosition = Vector3.zero; // laid out like the player's body, so AvatarBody's numbers fit
+
+            var head = new GameObject("Head Proxy").transform;
+            head.SetParent(root.transform, false);
+            var body = pivot.gameObject.AddComponent<AvatarBody>();
+            body.head = head;
+            body.headBone = FindDeep(model, "Head");
+            body.eyeHeight = 0.53f * scale;
+            body.backOffset = 0.39f * scale;
+            var col = pivot.gameObject.AddComponent<CapsuleCollider>(); // the teacher's ruler hits this
+            col.radius = 0.3f;
+            col.height = 1.05f;
+
+            var tag = Text("Name Tag", pivot, new Vector3(0f, 0.85f, 0f), "", 1.2f, new Vector2(1.5f, 0.3f));
+            tag.color = new Color(0.6f, 0.9f, 1f);
+
+            root.AddComponent<Unity.Netcode.NetworkObject>();
+            var net = root.AddComponent<NetPlayer>();
+            net.visual = pivot.gameObject;
+            net.headProxy = head;
+            net.leftTarget = root.transform.Find("Target L");
+            net.rightTarget = root.transform.Find("Target R");
+            net.nameTag = tag;
+            net.gasCloudPrefab = cloud;
+            var bits = new System.Collections.Generic.List<GameObject>();
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+                if (t.name == "Ruler" || (t.name.ToLower().Contains("bowtie") && !t.parent.name.ToLower().Contains("bowtie"))) bits.Add(t.gameObject);
+            net.teacherBits = bits.ToArray();
+            SetLayerRecursive(root, NpcLayer);
+
+            System.IO.Directory.CreateDirectory("Assets/GuessWhoFarted/Resources");
+            PrefabUtility.SaveAsPrefabAsset(root, "Assets/GuessWhoFarted/Resources/NetPlayer.prefab");
+            Object.DestroyImmediate(root);
+        }
     }
 }

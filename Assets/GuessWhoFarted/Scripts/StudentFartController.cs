@@ -110,7 +110,11 @@ namespace GuessWhoFarted
             resolving = true;
             lastFartTime = Time.time;
             // Hit or miss sound right away, then the fart (with or without the cough) one second later.
-            if (head != null) Sfx.PlayAt(covered ? Sfx.Correct : Sfx.Wrong, head.position, 0.6f, 0f, 3f);
+            if (head != null)
+            {
+                Sfx.PlayAt(covered ? Sfx.Correct : Sfx.Wrong, head.position, 0.6f, 0f, 3f);
+                NetPlayer.Share(covered ? SharedSound.Correct : SharedSound.Wrong, head.position);
+            }
             yield return new WaitForSeconds(1f);
             resolving = false;
             CoveredFart(gm, covered);
@@ -130,8 +134,14 @@ namespace GuessWhoFarted
                 // Both at once: the cough on top, the fart underneath. Hard to tell which one you heard.
                 Sfx.PlayAt(Sfx.Cough, head.position, 1f);
                 Sfx.PlayAt(Sfx.Fart, seat, 0.45f, 0.03f, 8f);
+                NetPlayer.Share(SharedSound.Cough, head.position);
+                NetPlayer.Share(SharedSound.QuietFart, seat, true);
             }
-            else Sfx.PlayAt(Sfx.Fart, seat, 1f, 0.03f, 20f);
+            else
+            {
+                Sfx.PlayAt(Sfx.Fart, seat, 1f, 0.03f, 20f);
+                NetPlayer.Share(SharedSound.Fart, seat, true);
+            }
             if (TeacherAI.Instance != null)
                 TeacherAI.Instance.HearNoise(seat, covered ? suspicionIfCoughed : suspicionIfHeard, identity);
         }
@@ -140,6 +150,7 @@ namespace GuessWhoFarted
         {
             nextFakeCough = Time.time + fakeCoughCooldown;
             Sfx.PlayAt(Sfx.Cough, head.position, 1f);
+            NetPlayer.Share(SharedSound.Cough, head.position);
             if (TeacherAI.Instance != null) TeacherAI.Instance.HearNoise(head.position, suspicionIfFakeCough, identity);
         }
 
@@ -181,6 +192,7 @@ namespace GuessWhoFarted
             Vector3 seat = head.position + Vector3.down * 0.9f;
             if (gasCloudPrefab != null) Instantiate(gasCloudPrefab, seat, Quaternion.identity);
             Sfx.PlayAt(Sfx.Fart, seat, 1f, 0.03f, 20f);
+            NetPlayer.Share(SharedSound.Fart, seat, true);
             BotStudent.NoteFart(seat);
 
             bool masked = false;
@@ -191,7 +203,7 @@ namespace GuessWhoFarted
                 yield return null;
             }
 
-            if (masked) Sfx.PlayAt(Sfx.Cough, head.position);
+            if (masked) { Sfx.PlayAt(Sfx.Cough, head.position); NetPlayer.Share(SharedSound.Cough, head.position); }
             if (TeacherAI.Instance != null)
                 TeacherAI.Instance.HearNoise(seat, masked ? suspicionIfCoughed : suspicionIfHeard, identity);
         }

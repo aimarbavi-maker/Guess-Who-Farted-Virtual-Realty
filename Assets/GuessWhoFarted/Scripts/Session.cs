@@ -27,6 +27,8 @@ namespace GuessWhoFarted
         public static bool WebSwing;
         /// <summary>Test menu: HDR, sun and shadows (see RealisticGraphics).</summary>
         public static bool RealisticGraphics;
+        // Look for the PC game on the home Wi-Fi and join it (test menu).
+        public static bool Online = true;
 
         /// <summary>Text of the last match result, shown in the lobby.</summary>
         public static string LastResult = "";

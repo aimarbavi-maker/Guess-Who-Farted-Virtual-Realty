@@ -58,6 +58,8 @@ namespace GuessWhoFarted.EditorTools
             ConfigureGorillaImport();
             var cloud = BuildGasCloudPrefab();
             var rig = BuildPlayerRigPrefab(cloud);
+            BuildNetPlayerPrefab(cloud);
+            PlayerSettings.Android.forceInternetPermission = true; // online with the PC game
             BuildLobby(rig);
             BuildClassroom(rig, cloud);
 
@@ -370,6 +372,9 @@ namespace GuessWhoFarted.EditorTools
             web.lineMaterial = Mat("Web", new Color(0.95f, 0.95f, 0.95f));
 
             // Test menu: realistic graphics (HDR, sun and shadows).
+            // Keyboard and mouse when no headset is running (the PC game).
+            rig.AddComponent<DesktopPlayer>();
+
             var realistic = rig.AddComponent<RealisticGraphics>();
             realistic.realisticPipeline = RealisticPipeline();
             realistic.profile = RealisticProfile();
@@ -531,7 +536,8 @@ namespace GuessWhoFarted.EditorTools
             menu.lockerButton = MenuButton(page1, y, "Locker", "yellow", out var lockerLabel, out _); y -= step;
             lockerLabel.color = new Color(0.25f, 0.18f, 0.05f);
             menu.restartButton = MenuButton(page1, y, "Restart class", "blue", out _, out _); y -= step;
-            menu.lobbyButton = MenuButton(page1, y, "Back to lobby", "blue", out _, out _);
+            menu.lobbyButton = MenuButton(page1, y, "Back to lobby", "blue", out _, out _); y -= step;
+            menu.onlineButton = MenuButton(page1, y, "Online", "green", out menu.onlineLabel, out _);
             var page2 = Page("Page Movement");
             y = 0.12f;
             menu.speedButton = MenuButton(page2, y, "Speed", "blue", out menu.speedLabel, out _); y -= step;
