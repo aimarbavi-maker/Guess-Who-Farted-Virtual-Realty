@@ -211,7 +211,7 @@ namespace GuessWhoFarted
             // Turn the head toward the look point (yaw and a little pitch), smoothly and within limits.
             headBone.localRotation = headRest;
             Vector3 local = transform.InverseTransformDirection(lookPoint - headBone.position);
-            float targetYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -70f, 70f);
+            float targetYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -45f, 45f);
             float targetPitch = Mathf.Clamp(-Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg, -25f, 25f);
             float k = 1f - Mathf.Exp(-6f * Time.deltaTime);
             lookYaw = Mathf.Lerp(lookYaw, targetYaw, k);

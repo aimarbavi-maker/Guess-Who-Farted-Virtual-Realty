@@ -54,19 +54,19 @@ namespace GuessWhoFarted
             if (working && walk < 0.2f)
                 r = new Vector3(0.22f, 0.15f, 0.55f) + new Vector3(Mathf.Sin(t * 7f) * 0.06f, Mathf.Cos(t * 5f) * 0.04f, 0f);
 
-            // Now and then a small gesture: scratch the head or stretch an arm.
+            // Now and then one hand writes on the paper for a few seconds (small strokes on the desk).
             if (Time.time >= nextGesture && walk < 0.2f && !working)
             {
                 gestureStart = Time.time;
-                gestureHand = Random.value < 0.5f ? 0 : 1;
-                nextGesture = Time.time + Random.Range(4f, 10f);
+                gestureHand = Random.value < 0.3f ? 0 : 1;
+                nextGesture = Time.time + Random.Range(5f, 12f);
             }
             float g = Time.time - gestureStart;
-            if (g < 1.6f)
+            if (g < 3f)
             {
-                float k = Mathf.Sin(Mathf.Clamp01(g / 1.6f) * Mathf.PI);
-                var up = new Vector3(gestureHand == 0 ? -0.18f : 0.18f, 0.45f + Mathf.Sin(g * 14f) * 0.03f, 0.22f);
-                if (gestureHand == 0) l = Vector3.Lerp(l, up, k); else r = Vector3.Lerp(r, up, k);
+                float k = Mathf.Clamp01(Mathf.Min(g, 3f - g) * 3f); // ease in and out
+                var stroke = new Vector3(Mathf.Sin(t * 9f) * 0.03f, Mathf.Abs(Mathf.Sin(t * 4.5f)) * 0.015f, Mathf.Sin(t * 2.3f) * 0.025f) * k;
+                if (gestureHand == 0) l += stroke + new Vector3(0.06f, 0f, 0.02f) * k; else r += stroke + new Vector3(-0.06f, 0f, 0.02f) * k;
             }
 
             // Hit: up over the head, then down in front.

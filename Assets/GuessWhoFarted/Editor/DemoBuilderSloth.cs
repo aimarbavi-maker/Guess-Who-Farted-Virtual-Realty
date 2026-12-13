@@ -112,7 +112,7 @@ namespace GuessWhoFarted.EditorTools
                 target.position = wrist.position;
                 var hint = new GameObject("Hint").transform;
                 hint.SetParent(model.transform, false);
-                hint.localPosition = new Vector3(x * 0.6f, -0.05f, -0.35f);
+                hint.localPosition = new Vector3(x * 0.75f, -0.4f, 0.05f); // elbows out and down, like resting on a desk
                 var c = go.AddComponent<TwoBoneIKConstraint>();
                 c.data.root = FindDeep(model.transform, "UpperArm." + side);
                 c.data.mid = FindDeep(model.transform, "LowerArm." + side);
@@ -154,7 +154,7 @@ namespace GuessWhoFarted.EditorTools
             }
             if (hat != null) Wear(Hats, hat, skull, s => model.transform.TransformPoint(0f, .775f - s.sink * .46f, .19f), false);
             if (glasses != null) Wear(GlassesList, glasses, skull, s => model.transform.TransformPoint(0f, .53f, .406f), true);
-            if (backpack != null) Wear(Backpacks, backpack, torso, s => model.transform.TransformPoint(0f, .09f, -.39f), false);
+            if (backpack != null) Wear(Backpacks, backpack, torso, s => model.transform.TransformPoint(0f, -.02f, -.31f), false); // against the hunched back when sitting
             if (teacher)
             {
                 var tie = PlaceModel(CosmeticsDir + "bowtie.fbx", torso, Vector3.zero, 0f, 1f, FitAxis.Width, false);
@@ -170,9 +170,9 @@ namespace GuessWhoFarted.EditorTools
                 ruler.transform.SetParent(hand, true);
             }
 
-            // Sitting/standing on the root: the bottom of the body is about 0.5 under the model's origin.
+            // Sitting/standing on the root: the bottom of the body is 0.28 under the model's origin (measured on the mesh).
             model.transform.localScale = Vector3.one * scale;
-            model.transform.localPosition = new Vector3(0f, 0.5f * scale, 0f);
+            model.transform.localPosition = new Vector3(0f, 0.28f * scale, 0f);
 
             float height = 1.3f * scale;
             var col = root.AddComponent<CapsuleCollider>(); // the teacher's ruler hits this

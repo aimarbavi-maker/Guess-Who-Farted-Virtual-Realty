@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace GuessWhoFarted
 {
-    /// <summary>A short-lived green gas cloud. It lingers so everyone can see where it came from.</summary>
+    /// <summary>A short-lived, invisible gas cloud: the teacher can smell it and the spray clears it.</summary>
     [RequireComponent(typeof(ParticleSystem))]
     public class GasCloud : MonoBehaviour
     {
@@ -19,6 +19,8 @@ namespace GuessWhoFarted
         void Awake()
         {
             particles = GetComponent<ParticleSystem>();
+            // Invisible (esti): the gas still counts for the teacher's nose and the spray.
+            GetComponent<ParticleSystemRenderer>().enabled = false;
 
         }
 
