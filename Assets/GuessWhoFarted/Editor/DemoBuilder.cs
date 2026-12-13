@@ -461,36 +461,22 @@ namespace GuessWhoFarted.EditorTools
 
         static GameObject BuildWatch(Transform leftHand, out TextMeshPro text)
         {
+            // Smartwatch by Grab3D (CC0), adapted to the sloth's wrist.
+            // https://grab3d.com/models/electronics/smartwatch/
             var watch = new GameObject("Watch");
             watch.transform.SetParent(leftHand, false);
-            // On the back of the wrist, a little towards the outside of the arm, face out.
-            Vector3 along = Vector3.forward;                                                    // towards the fingers
-            Vector3 normal = new Vector3(-Mathf.Sin(25f * Mathf.Deg2Rad), Mathf.Cos(25f * Mathf.Deg2Rad), 0f); // out of the wrist
-            var rot = Quaternion.LookRotation(-normal, Vector3.Cross(along, normal));          // text reads across the arm
-            Vector3 pos = new Vector3(0f, 0f, -0.1f) + normal * 0.045f;
-            var face = watch.AddComponent<FaceHead>();
-            face.anchor = leftHand;
-            face.turnWithHand = true;
-            face.handTilt = rot.eulerAngles;
-            face.handOffset = Quaternion.Inverse(rot) * pos;
-
-            var dark = Mat("WatchCase", new Color(0.12f, 0.12f, 0.14f), false, 0.7f);
-            var strap = Mat("WatchStrap", new Color(0.85f, 0.25f, 0.2f), false, 0.3f);
-            // Strap across the arm (local x), case and screen facing out (local -z).
-            Prim(PrimitiveType.Cube, "Strap", watch.transform, new Vector3(0f, 0f, 0.012f), new Vector3(0.16f, 0.045f, 0.012f), strap);
-            Panel(watch.transform, "Case", new Vector3(0f, 0f, 0.002f), new Vector2(0.085f, 0.085f), PanelSprite, new Color(0.12f, 0.12f, 0.14f), 0.02f);
-            var screenOff = Panel(watch.transform, "Screen Off", new Vector3(0f, 0f, 0f), new Vector2(0.074f, 0.074f), PanelSprite, new Color(0.03f, 0.03f, 0.05f), 0.016f, 1);
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/GuessWhoFarted/Models/Smartwatch/Smartwatch.prefab");
+            PrefabUtility.InstantiatePrefab(asset, watch.transform);
             var screen = new GameObject("Screen");
             screen.transform.SetParent(watch.transform, false);
-            Panel(screen.transform, "Glow", new Vector3(0f, 0f, -0.0005f), new Vector2(0.074f, 0.074f), PanelSprite, new Color(0.08f, 0.16f, 0.22f), 0.016f, 2);
-            text = Text("WristText", screen.transform, new Vector3(0f, 0f, -0.001f), "", 0.05f, new Vector2(0.066f, 0.066f));
+            text = Text("WristText", screen.transform, new Vector3(0f, 0f, -0.0015f),
+                "", 0.145f, new Vector2(0.106f, 0.113f));
             text.enableAutoSizing = true;
-            text.fontSizeMin = 0.03f;
-            text.fontSizeMax = 0.1f;
-            text.sortingOrder = 3;
-            foreach (var c in watch.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
-            var glance = watch.AddComponent<WatchGlance>();
-            glance.screen = screen;
+            text.fontSizeMin = 0.07f;
+            text.fontSizeMax = 0.16f;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            watch.AddComponent<WatchGlance>().screen = screen;
             return watch;
         }
 
@@ -738,7 +724,7 @@ namespace GuessWhoFarted.EditorTools
             // Hanging lamps (Poly Haven "Modern Ceiling Lamp 01", CC0)
             foreach (float lx in new[] { -8f, 0f, 8f })
                 foreach (float lz in new[] { 6f, -1f, -7f })
-                    PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 1.1f, lz), 0f, 1.1f, FitAxis.Height, false);
+                    GlowingLamp(PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 1.1f, lz), 0f, 1.1f, FitAxis.Height, false), 7f);
             PlaygroundV9(env, W, D);
             // The lobby camera on its tripod, looking at the start area, with a big TV on the left wall.
             BuildLobbyCamera(env, new Vector3(-3.2f, 0f, 8.6f), 160f, new Vector3(-W / 2f + 0.06f, 2.4f, -0.5f), -90f);
@@ -888,19 +874,17 @@ namespace GuessWhoFarted.EditorTools
                 }
 
             V9Prop("bookcase_q", env, new Vector3(-5.6f - L, 0f, -D / 2f + 0.3f), 0f, 1.8f);
-            Model("plantSmall3", env, new Vector3(W / 2f - 0.2f, 1.0f, 0f), 0f, 0.35f, FitAxis.Height, false);
-            Model("plantSmall2", env, new Vector3(W / 2f - 0.2f, 1.0f, -3f), 0f, 0.35f, FitAxis.Height, false);
             Model("lampWall", env, new Vector3(-W / 2f + 0.03f, 2.3f, 2.5f), 90f, 0.35f, FitAxis.Height, false);
             Model("lampWall", env, new Vector3(-W / 2f + 0.03f, 2.3f, -3.5f), 90f, 0.35f, FitAxis.Height, false);
-            PHProp("drawer_cabinet", env, new Vector3(-3.4f, 0f, -D / 2f + 0.3f), 0f, 1.5f);
             V9Prop("bookcase_q", env, new Vector3(5.6f + L, 0f, -D / 2f + 0.3f), 0f, 1.8f);
             Model("pottedPlant", env, new Vector3(W / 2f - 0.6f, 0f, -D / 2f + 0.6f), 0f, 1.1f);
             Model("pottedPlant", env, new Vector3(-W / 2f + 0.6f, 0f, -D / 2f + 0.6f), 0f, 1.1f);
             Model("coatRackStanding", env, new Vector3(W / 2f - 0.7f, 0f, D / 2f - 0.6f), 0f, 1.8f);
-            BuildStinkWardrobe(env, new Vector3(W / 2f - 0.32f, 0f, 4.6f), -90f, 1.7f);
+            // A shelf for the things you can use (the stink bomb for now); esti asked for it instead of wardrobes.
+            BuildItemShelf(env, new Vector3(W / 2f - 0.3f, 0f, 5.6f), 0f, 1.5f);
             foreach (float lx in new[] { -4.5f, 0f, 4.5f })
                 foreach (float lz in new[] { -3f, 2.5f })
-                    PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 0.8f, lz), 0f, 0.8f, FitAxis.Height, false);
+                    GlowingLamp(PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 0.8f, lz), 0f, 0.8f, FitAxis.Height, false), 6f);
 
             // Hallway behind the back wall: where caught students wait a minute.
             var hallway = new GameObject("Hallway").transform;

@@ -73,3 +73,5 @@ Added in v9 (downloaded from poly.pizza, converted GLB -> FBX in Blender, origin
 Version 11 (V11 folder; originals in V11/Source~)
 - wardrobe_q.fbx: "Closet" by Quaternius, https://poly.pizza/m/BHEVb1DIuH (Public Domain / CC0). Doors split with hinge pivots.
 - stink_bomb.fbx: "Potion Green" by CreativeTechLab, https://poly.pizza/m/Rf3yt7NqwC (CC-BY 3.0), used as the stink bomb.
+- V11/window_q.fbx: "Window Large" by Quaternius, https://poly.pizza/m/EipzkrS9nG (Public Domain / CC0), used as the classroom window sashes.
+- V11/shelves_toastie.fbx: "Shelves" by J-Toastie, https://poly.pizza/m/OD78iJOQoN (CC-BY 3.0), the classroom shelf for the stink bomb and other items.

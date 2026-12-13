@@ -1,3 +1,4 @@
+using UnityEditor;
 using UnityEngine;
 
 namespace GuessWhoFarted.EditorTools
@@ -117,14 +118,24 @@ namespace GuessWhoFarted.EditorTools
             sash.localPosition = new Vector3(0.02f, (bottom + top) / 2f, 0f);
             float inner = half - bar;
             float h = (top - bottom) / 2f - bar;
-            Bar("Glass", Vector3.zero, new Vector3(0.012f, h * 2f, inner * 2f), sash, Mat("Glass", new Color(0.6f, 0.8f, 1f, 0.3f), transparent: true, smoothness: 0.95f));
-            const float sb = 0.04f;
-            Bar("Sash Top", new Vector3(0f, h - sb / 2f, 0f), new Vector3(0.04f, sb, inner * 2f), sash, frameMat);
-            Bar("Sash Bottom", new Vector3(0f, -h + sb / 2f, 0f), new Vector3(0.04f, sb, inner * 2f), sash, frameMat);
-            Bar("Sash Left", new Vector3(0f, 0f, -inner + sb / 2f), new Vector3(0.04f, h * 2f, sb), sash, frameMat);
-            Bar("Sash Right", new Vector3(0f, 0f, inner - sb / 2f), new Vector3(0.04f, h * 2f, sb), sash, frameMat);
-            Bar("Sash Cross H", Vector3.zero, new Vector3(0.03f, 0.03f, inner * 2f), sash, frameMat);
-            Bar("Sash Cross V", Vector3.zero, new Vector3(0.03f, h * 2f, 0.03f), sash, frameMat);
+            // The sash itself is a detailed window model (Quaternius "Window Large", CC0): white frame with
+            // a grid of panes, its glass made see-through.
+            var sashModel = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/ThirdParty/PolyPizza/V11/window_q.fbx"), sash);
+            sashModel.name = "Sash Model";
+            sashModel.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+            sashModel.transform.localScale = Vector3.one;
+            var mb = LocalBounds(sashModel.transform);
+            sashModel.transform.localScale = new Vector3(inner * 2f / mb.size.x, h * 2f / mb.size.y, 0.05f / Mathf.Max(0.001f, mb.size.z));
+            sashModel.transform.localPosition = new Vector3(0f, -h, 0f);
+            var glassMat = Mat("Glass", new Color(0.6f, 0.8f, 1f, 0.3f), transparent: true, smoothness: 0.95f);
+            foreach (var r in sashModel.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) mats[i] = mats[i] != null && mats[i].name.Contains("Glass") ? glassMat : frameMat;
+                r.sharedMaterials = mats;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            foreach (var c in sashModel.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
             Bar("Handle", new Vector3(-0.03f, -h + 0.08f, 0f), new Vector3(0.03f, 0.03f, 0.16f), sash, Mat("Metal", new Color(0.4f, 0.4f, 0.45f)));
 
             var cw = w.gameObject.AddComponent<ClassroomWindow>();

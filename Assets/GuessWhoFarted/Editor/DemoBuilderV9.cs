@@ -312,43 +312,40 @@ namespace GuessWhoFarted.EditorTools
             NotStatic(root);
         }
         /// <summary>
-        /// Wardrobe (Quaternius, public domain) whose doors open when you touch them, with a stink bomb
-        /// inside (flask by CreativeTechLab, CC-BY) that you can grab and throw to confuse the teacher.
+        /// Lit bulb under a hanging lamp: always glowing (emissive), and with a real point light that is
+        /// switched on by the realistic graphics option.
         /// </summary>
-        static void BuildStinkWardrobe(Transform env, Vector3 position, float yaw, float height)
+        static void GlowingLamp(GameObject lamp, float range)
         {
-            const string wardrobePath = "Assets/ThirdParty/PolyPizza/V11/wardrobe_q.fbx";
-            // Its mesh collider is also used for the teacher's walk map, which needs to read the mesh.
-            if (AssetImporter.GetAtPath(wardrobePath) is ModelImporter mi && !mi.isReadable) { mi.isReadable = true; mi.SaveAndReimport(); }
-            var wardrobe = PlaceModel(wardrobePath, env, position, yaw, height, FitAxis.Height, false);
-            if (wardrobe == null) return;
-            wardrobe.name = "Stink Bomb Wardrobe";
-            NotStatic(wardrobe);
-            var body = FindDeep(wardrobe.transform, "Closet");
-            if (body != null && body.TryGetComponent<MeshFilter>(out var bodyMesh))
-                body.gameObject.AddComponent<MeshCollider>().sharedMesh = bodyMesh.sharedMesh;
+            if (lamp == null) return;
+            var b = WorldBounds(lamp);
+            var bulb = Prim(PrimitiveType.Sphere, "Bulb", lamp.transform.parent, Vector3.zero, Vector3.one * 0.12f, Mat("LampBulb", new Color(1f, 0.92f, 0.75f), false, 0.5f, true));
+            bulb.transform.position = new Vector3(b.center.x, b.min.y + 0.05f, b.center.z);
+            Object.DestroyImmediate(bulb.GetComponent<Collider>());
+            var light = new GameObject("Lamp Light").AddComponent<Light>();
+            light.transform.SetParent(bulb.transform, false);
+            light.type = LightType.Point;
+            light.range = range;
+            light.intensity = 2.5f;
+            light.color = new Color(1f, 0.88f, 0.7f);
+            light.shadows = LightShadows.None;
+            light.enabled = false; // RealisticGraphics turns these on
+        }
 
-            foreach (var (name, sign) in new[] { ("Closet_LeftDoor", 1f), ("Closet_RightDoor", -1f) })
-            {
-                var door = FindDeep(wardrobe.transform, name);
-                if (door == null) { Debug.LogError("Wardrobe door missing: " + name); continue; }
-                var swing = door.gameObject.AddComponent<WardrobeDoor>();
-                swing.openAngle = 105f * sign;
-                // Touch area over the closed door (stays put while the door swings).
-                var b = WorldBounds(door.gameObject);
-                var touch = new GameObject(name + " Touch");
-                touch.transform.SetParent(env, true);
-                touch.transform.position = b.center;
-                touch.transform.localScale = b.size + Vector3.one * 0.04f;
-                var button = PokeButton(touch);
-                button.cooldown = 0.6f;
-                UnityEditor.Events.UnityEventTools.AddPersistentListener(button.onPressed, swing.Toggle);
-            }
-
-            // The bomb, standing on the wardrobe's floor.
+        /// <summary>
+        /// Metal storage shelf ("Shelves" by J-Toastie, CC-BY) holding the items you can use: for now the
+        /// stink bomb (flask by CreativeTechLab, CC-BY), which you grab and throw to confuse the teacher.
+        /// </summary>
+        static void BuildItemShelf(Transform env, Vector3 position, float yaw, float height)
+        {
+            var shelf = PlaceModel("Assets/ThirdParty/PolyPizza/V11/shelves_toastie.fbx", env, position, yaw, height, FitAxis.Height, true);
+            if (shelf == null) return;
+            shelf.name = "Item Shelf";
+            var sb = WorldBounds(shelf);
+            // Second shelf from the bottom, at about a third of the height: easy to reach.
+            Vector3 spot = new Vector3(sb.center.x, ShelfTop(shelf, sb.min.y + height * 0.3f), sb.center.z);
+            // The bomb, standing on the shelf.
             var cloud = AssetDatabase.LoadAssetAtPath<GameObject>($"{Gen}/GasCloud.prefab");
-            var wb = WorldBounds(body != null ? body.gameObject : wardrobe);
-            Vector3 spot = new Vector3(wb.center.x, position.y + height * 0.13f, wb.center.z);
             var bomb = PlaceModel("Assets/ThirdParty/PolyPizza/V11/stink_bomb.fbx", env, spot, 0f, 0.22f, FitAxis.Height, true);
             if (bomb == null) return;
             bomb.name = "Stink Bomb";
@@ -365,13 +362,25 @@ namespace GuessWhoFarted.EditorTools
             NotStatic(bomb);
             var rb = bomb.AddComponent<Rigidbody>();
             rb.mass = 0.2f;
-            rb.isKinematic = true; // waits in the wardrobe until grabbed
+            rb.isKinematic = true; // waits on the shelf until grabbed
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             MakeGrabbable(bomb, false);
             var stink = bomb.AddComponent<StinkBomb>();
             stink.gasCloudPrefab = cloud != null ? cloud.GetComponent<GasCloud>() : null;
             SetLayerRecursive(bomb, GrabLayer);
+        }
+
+        /// <summary>Height of the shelf board just below the given height (looks for it with a ray).</summary>
+        static float ShelfTop(GameObject shelf, float below)
+        {
+            Physics.SyncTransforms();
+            var b = WorldBounds(shelf);
+            var ray = new Ray(new Vector3(b.center.x, below, b.center.z), Vector3.down);
+            float best = b.min.y;
+            foreach (var c in shelf.GetComponentsInChildren<Collider>())
+                if (c.Raycast(ray, out var hit, 3f)) best = Mathf.Max(best, hit.point.y);
+            return best;
         }
     }
 }

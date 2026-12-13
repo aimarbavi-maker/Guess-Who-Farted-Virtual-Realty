@@ -74,6 +74,10 @@ namespace GuessWhoFarted
                 sun.transform.rotation = on ? Quaternion.Euler(58f, -35f, 0f) : sunRotation;
             }
 
+            // The lamps really light the room (their bulbs always glow).
+            foreach (var l in FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (l.type == LightType.Point && l.name == "Lamp Light") l.enabled = on;
+
             if (on)
             {
                 casters.Clear();

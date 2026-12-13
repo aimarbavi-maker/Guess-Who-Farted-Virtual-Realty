@@ -43,6 +43,9 @@ namespace GuessWhoFarted.EditorTools
             u.FindProperty("m_ShadowDistance").floatValue = 18f;
             u.FindProperty("m_ShadowCascadeCount").intValue = 2;
             u.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            // The lamps' point lights (per pixel, up to 4 on each object).
+            u.FindProperty("m_AdditionalLightsRenderingMode").intValue = 1;
+            u.FindProperty("m_AdditionalLightsPerObjectLimit").intValue = 4;
             u.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(urp);
             return urp;
