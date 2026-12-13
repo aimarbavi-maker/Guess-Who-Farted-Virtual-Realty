@@ -718,35 +718,37 @@ namespace GuessWhoFarted.EditorTools
             var scene = NewScene("Lobby");
             var env = new GameObject("Environment").transform;
             var look = new RoomLook { wall = "beige_wall_001", floor = "floor_tiles_06", ceiling = "ceiling_interior", floorRepeat = 1.5f, wallTint = new Color(0.95f, 0.92f, 1f) };
-            // A much bigger lobby (26 x 22 m, 6 m high): the front third is for starting the game, the rest is a playground.
-            const float W = 26f, D = 22f, H = 6f;
+            // A big lobby (36 x 34 m, 6 m high): the front is for starting the game, the back left is a
+            // playground and the back right has three obstacle courses.
+            const float W = 36f, D = 34f, H = 6f;
+            const float F = D / 2f - 11f, L = W / 2f - 13f; // how much further the front and side walls are than in the old 26 x 22 lobby
             TexturedRoom(env, W, D, H, look, null);
 
             // Chill corner on the left: bean bags, cushions and a bookcase (Poly Pizza models).
-            Model("rugRound", env, new Vector3(-9f, 0f, 6.5f), 0f, 3.2f, FitAxis.Width, false);
-            V9Prop("beanbag", env, new Vector3(-10.6f, 0f, 7.6f), 140f, 1f, FitAxis.Width);
-            V9Prop("beanbag", env, new Vector3(-8.2f, 0f, 8.2f), 200f, 1f, FitAxis.Width);
-            V9Prop("beanbag", env, new Vector3(-10.2f, 0f, 5.0f), 80f, 1f, FitAxis.Width);
-            V9Prop("cushions", env, new Vector3(-7.8f, 0f, 5.2f), 30f, 1.3f, FitAxis.Longest, false);
-            V9Prop("bookcase_q", env, new Vector3(-W / 2f + 0.3f, 0f, 9.2f), 90f, 2.1f);
-            V9Prop("bookcase_q", env, new Vector3(-W / 2f + 0.3f, 0f, 3.6f), 90f, 2.1f);
+            Model("rugRound", env, new Vector3(-9f - L, 0f, 6.5f + F), 0f, 3.2f, FitAxis.Width, false);
+            V9Prop("beanbag", env, new Vector3(-10.6f - L, 0f, 7.6f + F), 140f, 1f, FitAxis.Width);
+            V9Prop("beanbag", env, new Vector3(-8.2f - L, 0f, 8.2f + F), 200f, 1f, FitAxis.Width);
+            V9Prop("beanbag", env, new Vector3(-10.2f - L, 0f, 5.0f + F), 80f, 1f, FitAxis.Width);
+            V9Prop("cushions", env, new Vector3(-7.8f - L, 0f, 5.2f + F), 30f, 1.3f, FitAxis.Longest, false);
+            V9Prop("bookcase_q", env, new Vector3(-W / 2f + 0.3f, 0f, 9.2f + F), 90f, 2.1f);
+            V9Prop("bookcase_q", env, new Vector3(-W / 2f + 0.3f, 0f, 3.6f + F), 90f, 2.1f);
             Model("pottedPlant", env, new Vector3(-W / 2f + 0.6f, 0f, D / 2f - 0.6f), 0f, 1.3f);
             Model("pottedPlant", env, new Vector3(W / 2f - 0.6f, 0f, D / 2f - 0.6f), 0f, 1.3f);
-            V9Prop("trash_q", env, new Vector3(W / 2f - 0.5f, 0f, 1.0f), 0f, 0.6f);
+            V9Prop("trash_q", env, new Vector3(W / 2f - 0.5f, 0f, 1.0f + F), 0f, 0.6f);
             // Hanging lamps (Poly Haven "Modern Ceiling Lamp 01", CC0)
-            foreach (float lx in new[] { -8f, 0f, 8f })
-                foreach (float lz in new[] { 6f, -1f, -7f })
+            foreach (float lx in new[] { -12f, -4f, 4f, 12f })
+                foreach (float lz in new[] { 12f, 4f, -4f, -12f })
                     GlowingLamp(PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 1.1f, lz), 0f, 1.1f, FitAxis.Height, false), 7f);
             PlaygroundV9(env, W, D);
             // The lobby camera on its tripod, looking at the start area, with a big TV on the left wall.
-            BuildLobbyCamera(env, new Vector3(-3.2f, 0f, 8.6f), 160f, new Vector3(-W / 2f + 0.06f, 2.4f, -0.5f), -90f);
+            BuildLobbyCamera(env, new Vector3(-3.2f, 0f, 8.6f + F), 160f, new Vector3(-W / 2f + 0.06f, 2.4f, -0.5f + F), -90f);
 
             float wallZ = D / 2f - 0.06f;
             var title = Text("Title", env, new Vector3(0f, 2.8f, wallZ), "GUESS WHO FARTED", 6f, new Vector2(8f, 0.8f));
             title.color = new Color(1f, 0.85f, 0.25f);
             var countdownCard = Sign(env, "CountdownCard", new Vector3(0f, 2.22f, wallZ), 0f);
             Panel(countdownCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(4.2f, 0.55f), PanelSprite, PanelColor, 0.2f);
-            var countdown = PanelText("Countdown", countdownCard, Vector3.zero, "Class starts in 30 s", 3.2f, new Vector2(4f, 0.5f));
+            var countdown = PanelText("Countdown", countdownCard, Vector3.zero, "Touch START to play", 3.2f, new Vector2(4f, 0.5f));
 
             HelpCard(env, "Help Student", new Vector3(-2.15f, 1.15f, wallZ), 0f, "STUDENT", "blue", new[]
             {
@@ -762,19 +764,19 @@ namespace GuessWhoFarted.EditorTools
                 ("", "Punish 5 innocents and you're fired"),
             });
 
-            var lastCard = Sign(env, "LastResultCard", new Vector3(-W / 2f + 0.06f, 2.1f, 6.4f), -90f);
+            var lastCard = Sign(env, "LastResultCard", new Vector3(-W / 2f + 0.06f, 2.1f, 6.4f + F), -90f);
             Panel(lastCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(4.2f, 1.4f), PanelSprite, PanelColor, 0.2f);
             var last = PanelText("LastResult", lastCard, Vector3.zero, "", 2f, new Vector2(4f, 1.2f));
 
             // Mirror on the right wall to see your own character, with the menu help next to it.
-            Mirror(env, new Vector3(W / 2f - 0.06f, 1.45f, 5.6f), -90f, 1.6f, 2.2f);
-            var menuCard = Sign(env, "MenuHelpCard", new Vector3(W / 2f - 0.06f, 1.6f, 7.8f), 90f);
+            Mirror(env, new Vector3(W / 2f - 0.06f, 1.45f, 5.6f + F), -90f, 1.6f, 2.2f);
+            var menuCard = Sign(env, "MenuHelpCard", new Vector3(W / 2f - 0.06f, 1.6f, 7.8f + F), 90f);
             Panel(menuCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(1.9f, 1.1f), PanelSprite, PanelColor, 0.15f);
             Icon(menuCard, "Y", new Vector3(0f, 0.25f, 0.01f), PromptSprite("quest_button_y"), 0.4f);
             PanelText("MenuHelp", menuCard, new Vector3(0f, -0.2f, 0f), "Test menu\n<size=70%>fly, size, long arms, 3rd person...</size>", 2f, new Vector2(1.8f, 0.6f));
 
             // Start button: a big green Kenney button lying on a side table.
-            const float startZ = 6.5f;
+            const float startZ = 6.5f + F;
             var pedestal = Model("sideTable", env, new Vector3(0f, 0f, startZ), 0f, 0.6f); // small, at gorilla height
             float top = pedestal != null ? WorldTop(pedestal) : 0.85f;
             var start = new GameObject("StartButton");
@@ -794,9 +796,9 @@ namespace GuessWhoFarted.EditorTools
             lobbyStart.lastResultText = last;
             var startLabel = Sign(env, "StartLabel", new Vector3(0f, top + 0.45f, startZ), 0f);
             Panel(startLabel, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(0.9f, 0.2f), PanelSprite, PanelColor, 0.07f);
-            PanelText("Label", startLabel, Vector3.zero, "Touch to start now", 0.9f, new Vector2(0.85f, 0.2f));
+            PanelText("Label", startLabel, Vector3.zero, "Touch to start", 0.9f, new Vector2(0.85f, 0.2f));
 
-            AddRig(rigPrefab, new Vector3(0f, 0.05f, 3.8f), 0f);
+            AddRig(rigPrefab, new Vector3(0f, 0.05f, 3.8f + F), 0f);
             EditorSceneManager.SaveScene(scene, ScenesDir + "/Lobby.unity");
         }
 

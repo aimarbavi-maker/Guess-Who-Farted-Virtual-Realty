@@ -115,90 +115,53 @@ namespace GuessWhoFarted.EditorTools
             go.AddComponent<Bouncer>().bounceSpeed = speed;
         }
 
-        // ---------- playground (v9) ----------
+        // ---------- playground ----------
 
+        /// <summary>Playground equipment on the left half of the back of the lobby (no ball pit, no parkour).</summary>
         static void PlaygroundV9(Transform env, float W, float D)
         {
             var root = new GameObject("Playground").transform;
             root.SetParent(env, false);
-            float backZ = -D / 2f, rightX = W / 2f, leftX = -W / 2f;
+            float backZ = -D / 2f, leftX = -W / 2f;
 
-            // Ball pit in the back-left corner (6 x 6 m).
-            Vector3 pit = new Vector3(leftX + 3.4f, 0f, backZ + 3.4f);
-            float pw = 6f, pd = 6f, rimH = 0.7f, rimT = 0.35f;
-            FoamBlock(root, "Pit Rim Front", pit + new Vector3(0f, 0f, pd / 2f), new Vector3(pw + rimT, rimH, rimT), 2);
-            FoamBlock(root, "Pit Rim Back", pit + new Vector3(0f, 0f, -pd / 2f), new Vector3(pw + rimT, rimH, rimT), 2);
-            FoamBlock(root, "Pit Rim Left", pit + new Vector3(-pw / 2f, 0f, 0f), new Vector3(rimT, rimH, pd + rimT), 0);
-            FoamBlock(root, "Pit Rim Right", pit + new Vector3(pw / 2f, 0f, 0f), new Vector3(rimT, rimH, pd + rimT), 0);
-            var ballFloor = new GameObject("Pit Balls Surface");
-            ballFloor.transform.SetParent(root, false);
-            ballFloor.transform.localPosition = pit + Vector3.up * 0.2f;
-            ballFloor.AddComponent<BoxCollider>().size = new Vector3(pw - rimT, 0.4f, pd - rimT);
-            Balls(root, pit, pw - rimT, pd - rimT, 0.17f, 3);
-            // A few bean bags around the pit to land on.
-            V9Prop("beanbag", root, pit + new Vector3(pw / 2f + 0.9f, 0f, pd / 2f + 0.3f), 200f, 1f, FitAxis.Width);
-
-            // Big play structure with platforms, bridges and its own slide (back middle).
-            var play = V9Prop("playstructure", root, new Vector3(2.8f, 0f, backZ + 3.9f), 0f, 7.5f, FitAxis.Width, false);
+            // Big play structure with platforms, bridges and its own slide.
+            var play = V9Prop("playstructure", root, new Vector3(-9.5f, 0f, backZ + 3.9f), 0f, 7.5f, FitAxis.Width, false);
             Climbable(play);
             // Monkey bars and a jungle gym to climb.
-            var bars = V9Prop("monkeybars", root, new Vector3(-3.8f, 0f, backZ + 4.6f), 90f, 2.2f, FitAxis.Height, false);
+            var bars = V9Prop("monkeybars", root, new Vector3(-3.5f, 0f, backZ + 4.6f), 90f, 2.2f, FitAxis.Height, false);
             Climbable(bars);
-            var gym = V9Prop("junglegym", root, new Vector3(-3.6f, 0f, -1.2f), 15f, 2.6f, FitAxis.Height, false);
+            var gym = V9Prop("junglegym", root, new Vector3(-13f, 0f, -5f), 15f, 2.6f, FitAxis.Height, false);
             Paint(gym, Mat("GymMetal", new Color(0.9f, 0.3f, 0.2f), smoothness: 0.6f));
             Climbable(gym);
             // A tall metal slide with its ladder.
-            var slide = V9Prop("slide_google", root, new Vector3(leftX + 1.6f, 0f, -0.6f), 180f, 2.4f, FitAxis.Height, false);
+            var slide = V9Prop("slide_google", root, new Vector3(leftX + 1.6f, 0f, -9f), 180f, 2.4f, FitAxis.Height, false);
             Paint(slide, Mat("SlideMetal", new Color(0.75f, 0.78f, 0.82f), smoothness: 0.8f));
             Climbable(slide);
             // A crawl tunnel on the floor.
-            var tunnel = V9Prop("tunnel_cat", root, new Vector3(-0.6f, 0f, -1.3f), 30f, 2.8f, FitAxis.Longest, false);
+            var tunnel = V9Prop("tunnel_cat", root, new Vector3(-8f, 0f, -5.5f), 30f, 2.8f, FitAxis.Longest, false);
             Climbable(tunnel);
             // Trampolines and a bouncy castle: they throw you up.
-            foreach (var t in new[] { new Vector3(2.2f, 0f, -1.4f), new Vector3(5.2f, 0f, -2.0f) })
+            foreach (var t in new[] { new Vector3(-12f, 0f, 0.5f), new Vector3(-8.5f, 0f, -0.8f) })
             {
                 var tramp = V9Prop("trampoline", root, t, 0f, 2.2f, FitAxis.Width, false);
                 Paint(tramp, Mat("TrampolineMat", new Color(0.12f, 0.14f, 0.2f)));
                 Climbable(tramp);
                 BounceZone(root, "Trampoline Bounce", t + Vector3.up * 0.9f, new Vector3(1.8f, 0.5f, 1.8f), 9f);
             }
-            var castle = V9Prop("bouncy", root, new Vector3(rightX - 2.3f, 0f, backZ + 3.0f), 90f, 2.6f, FitAxis.Height, false);
-            Climbable(castle);
-            BounceZone(root, "Castle Bounce", new Vector3(rightX - 2.3f, 0.9f, backZ + 3.0f), new Vector3(3.2f, 0.6f, 1.9f), 10f);
-            var swings = V9Prop("swingset", root, new Vector3(rightX - 2.2f, 0f, -2.6f), 90f, 2.4f, FitAxis.Height, false);
+            var castle = new Vector3(-4f, 0f, -4.5f);
+            Climbable(V9Prop("bouncy", root, castle, 90f, 2.6f, FitAxis.Height, false));
+            BounceZone(root, "Castle Bounce", castle + Vector3.up * 0.9f, new Vector3(3.2f, 0.6f, 1.9f), 10f);
+            var swings = V9Prop("swingset", root, new Vector3(-4f, 0f, 1.5f), 90f, 2.4f, FitAxis.Height, false);
             Paint(swings, Mat("SwingWood", new Color(0.55f, 0.35f, 0.2f)));
             Climbable(swings);
 
-            // Foam parkour: steps up the right side to a high walkway along the back wall (with gaps to jump),
-            // ending on a platform above the ball pit: jump in!
-            float stepX = rightX - 4.7f;
-            for (int i = 0; i < 5; i++)
-                FoamBlock(root, "Step " + (i + 1), new Vector3(stepX, 0f, -3.8f - i * 1.25f), new Vector3(0.9f, 0.55f + i * 0.5f, 0.9f), i, i * 8f - 16f);
-            float walkTop = 2.9f, walkZ = backZ + 0.45f, walkFrom = stepX + 0.4f, walkTo = pit.x + pw / 2f - 0.2f;
-            // Three pieces with two 1 m gaps to jump over (x of each gap: 3.6 and -1.4).
-            var pieces = new[] { (walkFrom, 4.1f), (3.1f, -0.9f), (-1.9f, walkTo) };
-            for (int k = 0; k < pieces.Length; k++)
-            {
-                var (from, to) = pieces[k];
-                FoamBlock(root, "Walkway " + k, new Vector3((from + to) / 2f, walkTop - 0.3f, walkZ), new Vector3(from - to, 0.3f, 0.8f), 1 + k);
-                for (float x = to + 0.4f; x < from - 0.2f; x += 2.4f)
-                    FoamBlock(root, "Walkway Post", new Vector3(x, 0f, walkZ), new Vector3(0.25f, walkTop - 0.3f, 0.25f), 2);
-            }
-            // Diving board over the ball pit at the end of the walkway.
-            FoamBlock(root, "Diving Board", new Vector3(walkTo - 0.7f, walkTop - 0.3f, walkZ + 0.5f), new Vector3(1.6f, 0.3f, 0.9f), 4);
-            // Stepping stones between the jungle gym and the walkway, getting higher.
-            FoamBlock(root, "Stone 1", new Vector3(-1.4f, 0f, -4.4f), new Vector3(0.7f, 0.8f, 0.7f), 3);
-            FoamBlock(root, "Stone 2", new Vector3(-1.0f, 0f, -5.8f), new Vector3(0.7f, 1.4f, 0.7f), 5);
-            FoamBlock(root, "Stone 3", new Vector3(-0.4f, 0f, -7.3f), new Vector3(0.7f, 2.0f, 0.7f), 0);
-            FoamBlock(root, "Stone 4", new Vector3(-1.0f, 0f, -8.7f), new Vector3(0.7f, 2.5f, 0.7f), 2);
-            // A ladder up to the walkway from the floor.
-            var ladder = V9Prop("ladder_jarlan", root, new Vector3(walkTo + 2.2f, 0f, walkZ + 0.48f), 0f, walkTop + 0.2f, FitAxis.Height, false);
-            Climbable(ladder);
-
-            var sign = Sign(env, "Parkour Sign", new Vector3(rightX - 0.06f, 3.6f, -4.5f), -90f);
-            Panel(sign, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(3.4f, 0.7f), PanelSprite, PanelColor, 0.2f);
-            var label = PanelText("Label", sign, Vector3.zero, "PLAYGROUND + PARKOUR", 3.4f, new Vector2(3.3f, 0.6f));
+            var sign = Sign(env, "Playground Sign", new Vector3(leftX + 0.06f, 3.6f, -6f), 90f);
+            Panel(sign, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(3f, 0.7f), PanelSprite, PanelColor, 0.2f);
+            var label = PanelText("Label", sign, Vector3.zero, "PLAYGROUND", 3.4f, new Vector2(2.9f, 0.6f));
             label.color = new Color(1f, 0.85f, 0.25f);
+
+            // Obstacle courses on the right half.
+            ObstacleCourses(env, new[] { 4.5f, 9.5f, 14.5f }, 3f, backZ + 1.5f);
         }
 
         // ---------- lobby camera (v9) ----------

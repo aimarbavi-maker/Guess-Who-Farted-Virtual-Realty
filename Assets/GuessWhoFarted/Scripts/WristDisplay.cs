@@ -13,7 +13,6 @@ namespace GuessWhoFarted
 
         readonly StringBuilder sb = new StringBuilder(256);
         float nextRefresh;
-        LobbyStart lobby;
 
         void Update()
         {
@@ -24,9 +23,7 @@ namespace GuessWhoFarted
             var gm = GameManager.Instance;
             if (gm == null)
             {
-                if (lobby == null) lobby = FindAnyObjectByType<LobbyStart>();
-                int s = lobby != null ? Mathf.Max(0, Mathf.CeilToInt(lobby.SecondsLeft)) : 0;
-                text.text = "LOBBY\n<size=175%>" + s + "s</size>\n<color=#5CEDCB>Y  MENU</color>";
+                text.text = "LOBBY\n<size=130%>START\nTO PLAY</size>\n<color=#5CEDCB>Y  MENU</color>";
                 return;
             }
             if (gm.Result != MatchResult.None)

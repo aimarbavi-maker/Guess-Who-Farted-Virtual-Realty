@@ -1,13 +1,10 @@
-using System.Collections.Generic;
-using UnityEditor;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace GuessWhoFarted.EditorTools
 {
     /// <summary>
-    /// Lobby playground: a ball pit and a little parkour of soft-play foam blocks, platforms and a beam.
-    /// Everything has plain box colliders on the Default layer, so the gorilla hands can climb it.
+    /// Lobby obstacle courses: three lanes of soft-play foam blocks (easy, medium, hard) for players
+    /// who get bored waiting. Plain box colliders on the Default layer, so the gorilla hands can climb them.
     /// </summary>
     public static partial class DemoBuilder
     {
@@ -27,129 +24,95 @@ namespace GuessWhoFarted.EditorTools
             return go;
         }
 
-        static void Playground(Transform env, float W, float D)
+        /// <summary>
+        /// Three parallel lanes running from <paramref name="startZ"/> towards the back wall, each with a
+        /// start gate and a finish gate. Heights are for the small sloth player (eyes about 0.65 m up,
+        /// a strong jump about 1 m): easy = small hurdles and a slalom, hard = posts, a high beam and a wall.
+        /// </summary>
+        static void ObstacleCourses(Transform env, float[] laneX, float startZ, float endZ)
         {
-            var root = new GameObject("Playground").transform;
+            var root = new GameObject("Obstacle Courses").transform;
             root.SetParent(env, false);
+            string[] names = { "EASY", "MEDIUM", "HARD" };
+            int[] colors = { 3, 1, 0 };
+            const float laneW = 3f;
+            float length = startZ - endZ;
 
-            // Ball pit in the back-left corner: foam rim, lots of balls, and a "floor" of balls to stand on.
-            Vector3 pit = new Vector3(-W / 2f + 3.2f, 0f, -D / 2f + 3.2f);
-            float pw = 5f, pd = 5f, rimH = 0.7f, rimT = 0.35f;
-            FoamBlock(root, "Pit Rim Front", pit + new Vector3(0f, 0f, pd / 2f), new Vector3(pw + rimT, rimH, rimT), 2);
-            FoamBlock(root, "Pit Rim Back", pit + new Vector3(0f, 0f, -pd / 2f), new Vector3(pw + rimT, rimH, rimT), 2);
-            FoamBlock(root, "Pit Rim Left", pit + new Vector3(-pw / 2f, 0f, 0f), new Vector3(rimT, rimH, pd + rimT), 0);
-            FoamBlock(root, "Pit Rim Right", pit + new Vector3(pw / 2f, 0f, 0f), new Vector3(rimT, rimH, pd + rimT), 0);
-            var ballFloor = new GameObject("Pit Balls Surface");
-            ballFloor.transform.SetParent(root, false);
-            ballFloor.transform.localPosition = pit + Vector3.up * 0.2f;
-            var surface = ballFloor.AddComponent<BoxCollider>();
-            surface.size = new Vector3(pw - rimT, 0.4f, pd - rimT); // top at 0.4 m: you sink into the balls a bit
-            Balls(root, pit, pw - rimT, pd - rimT, 0.17f, 3);
+            for (int lane = 0; lane < 3; lane++)
+            {
+                float x = laneX[lane];
+                int c = colors[lane];
+                var l = new GameObject("Lane " + names[lane]).transform;
+                l.SetParent(root, false);
+                // Painted floor strip (no collider, so hands don't catch on it) and low curbs on both sides.
+                var strip = Prim(PrimitiveType.Cube, "Floor Strip", l, new Vector3(x, 0.005f, (startZ + endZ) / 2f), new Vector3(laneW, 0.01f, length), Mat("Lane" + c, FoamColors[c] * 0.55f + new Color(0.2f, 0.2f, 0.2f), smoothness: 0.2f));
+                Object.DestroyImmediate(strip.GetComponent<Collider>());
+                foreach (float side in new[] { -1f, 1f })
+                    FoamBlock(l, "Curb", new Vector3(x + side * (laneW / 2f + 0.08f), 0f, (startZ + endZ) / 2f), new Vector3(0.16f, 0.12f, length), 2);
 
-            // Parkour: steps getting higher, a tall platform, a beam along the back wall, a platform by the pit.
-            float backZ = -D / 2f;
-            FoamBlock(root, "Step 1", new Vector3(1.5f, 0f, -2.0f), new Vector3(0.9f, 0.5f, 0.9f), 1);
-            FoamBlock(root, "Step 2", new Vector3(2.8f, 0f, -2.9f), new Vector3(0.9f, 0.9f, 0.9f), 2, 15f);
-            FoamBlock(root, "Step 3", new Vector3(4.2f, 0f, -3.8f), new Vector3(0.9f, 1.3f, 0.9f), 4, -10f);
-            FoamBlock(root, "Step 4", new Vector3(5.6f, 0f, -4.6f), new Vector3(0.9f, 1.6f, 0.9f), 5, 20f);
-            FoamBlock(root, "Platform High", new Vector3(W / 2f - 1.2f, 0f, backZ + 1.2f), new Vector3(2f, 1.9f, 2f), 3);
-            float beamStart = W / 2f - 2.2f, beamEnd = pit.x + pw / 2f + 1.2f;
-            FoamBlock(root, "Beam", new Vector3((beamStart + beamEnd) / 2f, 1.5f, backZ + 0.6f), new Vector3(beamStart - beamEnd, 0.4f, 0.5f), 1);
-            for (float x = beamEnd + 1f; x < beamStart - 0.5f; x += 2.2f) // posts under the beam
-                FoamBlock(root, "Beam Post", new Vector3(x, 0f, backZ + 0.6f), new Vector3(0.25f, 1.5f, 0.25f), 2);
-            FoamBlock(root, "Platform Pit", new Vector3(beamEnd - 0.4f, 0f, backZ + 1.0f), new Vector3(1.2f, 1.9f, 1.6f), 4);
-            // Low obstacles on the way: a tunnel arch and two hurdles.
-            FoamBlock(root, "Arch Left", new Vector3(-1.4f, 0f, -3.2f), new Vector3(0.3f, 1.2f, 0.6f), 5);
-            FoamBlock(root, "Arch Right", new Vector3(0.0f, 0f, -3.2f), new Vector3(0.3f, 1.2f, 0.6f), 5);
-            FoamBlock(root, "Arch Top", new Vector3(-0.7f, 1.2f, -3.2f), new Vector3(1.7f, 0.3f, 0.6f), 0);
-            FoamBlock(root, "Hurdle 1", new Vector3(-2.6f, 0f, -0.6f), new Vector3(1.2f, 0.4f, 0.3f), 1);
-            FoamBlock(root, "Hurdle 2", new Vector3(-4.6f, 0f, 0.4f), new Vector3(1.2f, 0.6f, 0.3f), 3);
+                Gate(l, x, startZ, laneW, names[lane], c);
+                Gate(l, x, endZ, laneW, "FINISH", c);
 
-            var sign = Sign(env, "Parkour Sign", new Vector3(W / 2f - 0.06f, 3.0f, backZ + 3.4f), -90f);
-            Panel(sign, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(2.6f, 0.6f), PanelSprite, PanelColor, 0.2f);
-            var t = PanelText("Label", sign, Vector3.zero, "PARKOUR + BALL PIT", 3f, new Vector2(2.5f, 0.5f));
-            t.color = new Color(1f, 0.85f, 0.25f);
+                Vector3 P(float dx, float dz) => new Vector3(x + dx, 0f, startZ - dz);
+                float w = laneW - 0.2f;
+                switch (lane)
+                {
+                    case 0: // easy
+                        FoamBlock(l, "Hurdle", P(0f, 2.5f), new Vector3(w, 0.3f, 0.25f), 4);
+                        for (int i = 0; i < 4; i++) // slalom
+                            FoamBlock(l, "Slalom Pillar", P(i % 2 == 0 ? -0.6f : 0.6f, 4.5f + i * 1.5f), new Vector3(0.4f, 1.4f, 0.4f), 5);
+                        FoamBlock(l, "Step Up", P(0f, 10.6f), new Vector3(w, 0.3f, 0.8f), 2);
+                        FoamBlock(l, "Platform", P(0f, 12f), new Vector3(w, 0.6f, 2f), 4);
+                        FoamBlock(l, "Step Down", P(0f, 13.4f), new Vector3(w, 0.3f, 0.8f), 2);
+                        Arch(l, P(0f, 16f), w, 0.9f, 5);
+                        FoamBlock(l, "Hurdle", P(0f, 18f), new Vector3(w, 0.3f, 0.25f), 4);
+                        break;
+                    case 1: // medium
+                        FoamBlock(l, "Hurdle", P(0f, 2.5f), new Vector3(w, 0.5f, 0.25f), 4);
+                        FoamBlock(l, "Hurdle", P(0f, 4.3f), new Vector3(w, 0.5f, 0.25f), 4);
+                        for (int i = 0; i < 3; i++) // stepping blocks with gaps
+                            FoamBlock(l, "Stepping Block", P(i % 2 == 0 ? -0.5f : 0.5f, 6.5f + i * 1.6f), new Vector3(0.9f, 0.6f, 0.9f), 2);
+                        FoamBlock(l, "Beam Step", P(0f, 10.6f), new Vector3(0.9f, 0.6f, 0.8f), 2);
+                        FoamBlock(l, "Balance Beam", P(0f, 12.5f) + Vector3.up * 0.3f, new Vector3(0.3f, 0.3f, 3f), 5);
+                        FoamBlock(l, "Beam Post", P(0f, 12.5f), new Vector3(0.2f, 0.3f, 0.2f), 2);
+                        FoamBlock(l, "Wall", P(0f, 16.5f), new Vector3(w, 1f, 0.4f), 4);
+                        break;
+                    default: // hard
+                        FoamBlock(l, "Hurdle", P(0f, 2.5f), new Vector3(w, 0.7f, 0.25f), 4);
+                        float[] heights = { 0.6f, 1.0f, 1.4f, 1.8f };
+                        for (int i = 0; i < heights.Length; i++) // rising posts with 1 m gaps
+                            FoamBlock(l, "Post", P(i % 2 == 0 ? -0.4f : 0.4f, 4.5f + i * 1.7f), new Vector3(0.7f, heights[i], 0.7f), 2);
+                        FoamBlock(l, "High Beam", P(0.4f, 13.2f) + Vector3.up * 1.5f, new Vector3(0.25f, 0.3f, 4f), 5);
+                        foreach (float dz in new[] { 11.6f, 14.8f })
+                            FoamBlock(l, "Beam Post", P(0.4f, dz), new Vector3(0.2f, 1.5f, 0.2f), 2);
+                        Arch(l, P(0f, 16.4f), w, 0.55f, 5);
+                        FoamBlock(l, "Wall", P(0f, 18.2f), new Vector3(w, 1.6f, 0.4f), 4);
+                        break;
+                }
+            }
         }
 
-        /// <summary>Ball pit balls: one combined mesh per colour (few draw calls on Quest), no colliders.</summary>
-        static void Balls(Transform parent, Vector3 center, float w, float d, float radius, int layers)
+        /// <summary>Two posts and a bar on top (a crawl-under arch). Nothing floats.</summary>
+        static void Arch(Transform parent, Vector3 floorPos, float width, float clearance, int color)
         {
-            var ball = LowPolySphere();
-            var perColor = new List<CombineInstance>[FoamColors.Length];
-            for (int i = 0; i < perColor.Length; i++) perColor[i] = new List<CombineInstance>();
-            var rng = new System.Random(42);
-            float step = radius * 1.9f;
-            int n = 0;
-            for (int layer = 0; layer < layers; layer++)
-                for (float x = -w / 2f + radius; x <= w / 2f - radius; x += step)
-                    for (float z = -d / 2f + radius; z <= d / 2f - radius; z += step)
-                    {
-                        float jx = (float)(rng.NextDouble() - 0.5) * radius * 0.6f, jz = (float)(rng.NextDouble() - 0.5) * radius * 0.6f;
-                        var pos = new Vector3(x + jx + (layer % 2) * radius * 0.5f, radius + layer * radius * 1.4f, z + jz);
-                        perColor[rng.Next(perColor.Length)].Add(new CombineInstance
-                        {
-                            mesh = ball,
-                            transform = Matrix4x4.TRS(pos, Quaternion.Euler(rng.Next(360), rng.Next(360), 0f), Vector3.one * radius * 2f),
-                        });
-                        n++;
-                    }
-            for (int c = 0; c < perColor.Length; c++)
-            {
-                var mesh = new Mesh { name = "PitBalls" + c, indexFormat = IndexFormat.UInt32 };
-                mesh.CombineMeshes(perColor[c].ToArray(), true, true);
-                mesh.RecalculateBounds();
-                string path = $"{Gen}/PitBalls{c}.asset";
-                AssetDatabase.DeleteAsset(path);
-                AssetDatabase.CreateAsset(mesh, path);
-                var go = new GameObject("Balls " + c);
-                go.transform.SetParent(parent, false);
-                go.transform.localPosition = center;
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterial = Mat("Ball" + c, FoamColors[c], smoothness: 0.75f);
-                r.shadowCastingMode = ShadowCastingMode.Off;
-            }
-            Debug.Log("Ball pit: " + n + " balls");
+            foreach (float side in new[] { -1f, 1f })
+                FoamBlock(parent, "Arch Post", floorPos + new Vector3(side * (width / 2f - 0.12f), 0f, 0f), new Vector3(0.24f, clearance, 0.3f), 2);
+            FoamBlock(parent, "Arch Bar", floorPos + Vector3.up * clearance, new Vector3(width, 0.25f, 0.3f), color);
         }
 
-        static Mesh lowPolySphere;
-        /// <summary>An icosphere (80 triangles), radius 0.5, so hundreds of balls stay cheap.</summary>
-        static Mesh LowPolySphere()
+        /// <summary>A gate over a lane: two posts, a crossbar and a sign on it, read from the lobby side.</summary>
+        static void Gate(Transform parent, float x, float z, float laneW, string label, int color)
         {
-            if (lowPolySphere != null) return lowPolySphere;
-            float t = (1f + Mathf.Sqrt(5f)) / 2f;
-            var v = new List<Vector3>
+            const float h = 2.2f;
+            foreach (float side in new[] { -1f, 1f })
+                FoamBlock(parent, "Gate Post", new Vector3(x + side * (laneW / 2f + 0.2f), 0f, z), new Vector3(0.2f, h, 0.2f), 2);
+            FoamBlock(parent, "Gate Bar", new Vector3(x, h, z), new Vector3(laneW + 0.6f, 0.5f, 0.2f), color);
+            foreach (float yaw in new[] { 180f, 0f })
             {
-                new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0),
-                new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t),
-                new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1),
-            };
-            int[] f =
-            {
-                0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
-                3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1,
-            };
-            var tris = new List<int>();
-            var cache = new Dictionary<long, int>();
-            int Mid(int a, int b)
-            {
-                long key = a < b ? ((long)a << 32) + b : ((long)b << 32) + a;
-                if (cache.TryGetValue(key, out int m)) return m;
-                v.Add((v[a] + v[b]) / 2f);
-                cache[key] = v.Count - 1;
-                return v.Count - 1;
+                var sign = Sign(parent, "Gate Sign", new Vector3(x, h + 0.25f, z + (yaw == 180f ? 0.11f : -0.11f)), yaw);
+                var t = PanelText("Label", sign, Vector3.zero, label, 3f, new Vector2(laneW, 0.45f));
+                t.color = Color.white;
             }
-            for (int i = 0; i < f.Length; i += 3)
-            {
-                int a = Mid(f[i], f[i + 1]), b = Mid(f[i + 1], f[i + 2]), c = Mid(f[i + 2], f[i]);
-                tris.AddRange(new[] { f[i], a, c, f[i + 1], b, a, f[i + 2], c, b, a, b, c });
-            }
-            for (int i = 0; i < v.Count; i++) v[i] = v[i].normalized * 0.5f;
-            lowPolySphere = new Mesh { name = "BallIco" };
-            lowPolySphere.SetVertices(v);
-            lowPolySphere.SetTriangles(tris, 0);
-            lowPolySphere.RecalculateNormals();
-            return lowPolySphere;
         }
     }
 }
