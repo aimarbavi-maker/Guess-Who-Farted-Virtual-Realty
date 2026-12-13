@@ -41,6 +41,8 @@ namespace GuessWhoFarted
             [System.NonSerialized] public int[] curlGroup; // 0 index (trigger), 1 other fingers (grip), 2 thumb (grip)
             [System.NonSerialized] public float triggerValue, gripValue;
             [System.NonSerialized] public float reachScale = 1f;
+            [Tooltip("The IK elbow hint (moved every frame so the elbow points down and out).")]
+            public Transform ikHint;
         }
 
         public Hand left = new Hand { isLeft = true };
@@ -184,6 +186,15 @@ namespace GuessWhoFarted
                 wrist = h.upperArm.position + reach / h.reachScale;
             }
             h.ikTarget.SetPositionAndRotation(wrist, h.follow.rotation * Quaternion.Euler(handTilt));
+            if (h.ikHint != null && h.upperArm != null)
+            {
+                // Elbow: always down and a little out and back from halfway along the arm, so it bends like
+                // a real elbow wherever the hand goes (looking at the watch, waving in the mirror).
+                Vector3 shoulder = h.upperArm.position;
+                Vector3 side = transform.right * (h.isLeft ? -1f : 1f);
+                float s = transform.lossyScale.y;
+                h.ikHint.position = Vector3.Lerp(shoulder, wrist, 0.5f) + (Vector3.down * 0.35f + side * 0.22f - transform.forward * 0.12f) * s;
+            }
             float dt = Time.deltaTime * fingerSpeed;
             h.triggerValue = Mathf.Lerp(h.triggerValue, Read(h.trigger), Mathf.Clamp01(dt));
             h.gripValue = Mathf.Lerp(h.gripValue, Read(h.grip), Mathf.Clamp01(dt));

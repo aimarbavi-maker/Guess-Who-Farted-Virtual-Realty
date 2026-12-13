@@ -103,16 +103,17 @@ namespace GuessWhoFarted
 
         bool OnRed() => Mathf.Repeat(needleAngle - redStart, 360f) <= redSpot;
 
-        /// <summary>Stops the needle, waits a second, then the fart comes out with a hit or miss sound.</summary>
+        /// <summary>Stops the needle: hit or miss sound now, the fart a second later.</summary>
         IEnumerator DelayedFart(GameManager gm, bool covered)
         {
             spinning = false; // the needle stays where you stopped it for a moment
             resolving = true;
             lastFartTime = Time.time;
+            // Hit or miss sound right away, then the fart (with or without the cough) one second later.
+            if (head != null) Sfx.PlayAt(covered ? Sfx.Correct : Sfx.Wrong, head.position, 0.6f, 0f, 3f);
             yield return new WaitForSeconds(1f);
             resolving = false;
             CoveredFart(gm, covered);
-            if (head != null) Sfx.PlayAt(covered ? Sfx.Correct : Sfx.Wrong, head.position, 0.6f, 0f, 3f);
         }
 
         void CoveredFart(GameManager gm, bool covered)
@@ -128,9 +129,9 @@ namespace GuessWhoFarted
             {
                 // Both at once: the cough on top, the fart underneath. Hard to tell which one you heard.
                 Sfx.PlayAt(Sfx.Cough, head.position, 1f);
-                Sfx.PlayAt(Sfx.Fart, seat, 0.45f, 0.12f, 8f);
+                Sfx.PlayAt(Sfx.Fart, seat, 0.45f, 0.03f, 8f);
             }
-            else Sfx.PlayAt(Sfx.Fart, seat, 1f, 0.12f, 20f);
+            else Sfx.PlayAt(Sfx.Fart, seat, 1f, 0.03f, 20f);
             if (TeacherAI.Instance != null)
                 TeacherAI.Instance.HearNoise(seat, covered ? suspicionIfCoughed : suspicionIfHeard, identity);
         }
@@ -179,7 +180,7 @@ namespace GuessWhoFarted
 
             Vector3 seat = head.position + Vector3.down * 0.9f;
             if (gasCloudPrefab != null) Instantiate(gasCloudPrefab, seat, Quaternion.identity);
-            Sfx.PlayAt(Sfx.Fart, seat, 1f, 0.12f, 20f);
+            Sfx.PlayAt(Sfx.Fart, seat, 1f, 0.03f, 20f);
             BotStudent.NoteFart(seat);
 
             bool masked = false;

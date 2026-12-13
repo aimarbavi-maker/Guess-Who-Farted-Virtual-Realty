@@ -158,7 +158,7 @@ namespace GuessWhoFarted
             Identity.RegisterFart();
             gm.AddMethane(methanePerFart);
             if (gasCloudPrefab != null) Instantiate(gasCloudPrefab, seat, Quaternion.identity);
-            Sfx.PlayAt(Sfx.Fart, seat, accident ? 1f : 0.85f, 0.12f, 20f);
+            Sfx.PlayAt(Sfx.Fart, seat, accident ? 1f : 0.85f, 0.03f, 20f);
 
             // Cover it with a cough when the teacher might hear (an accident catches it off guard).
             bool cough = !accident && Random.value < Mathf.Lerp(0.25f, 0.9f, danger + 0.3f);

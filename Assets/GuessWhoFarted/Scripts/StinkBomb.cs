@@ -42,7 +42,7 @@ namespace GuessWhoFarted
         void Burst(Vector3 point)
         {
             thrown = false;
-            Sfx.PlayAt(Sfx.Fart, point, 1f, 0.15f, 25f);
+            Sfx.PlayAt(Sfx.Fart, point, 1f, 0.03f, 25f);
             if (gasCloudPrefab != null) Instantiate(gasCloudPrefab, point + Vector3.up * 0.3f, Quaternion.identity);
             BotStudent.NoteFart(point);
 

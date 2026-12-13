@@ -39,6 +39,8 @@ namespace GuessWhoFarted
 
         [Header("Pages")]
         public GameObject[] mainPages;
+        [Tooltip("Shown in the header for each page (GAME, MOVEMENT, VIEW).")]
+        public string[] pageTitles = new string[0];
         public HandButton prevPageButton;
         public HandButton nextPageButton;
         public TextMeshPro pageLabel;
@@ -119,6 +121,7 @@ namespace GuessWhoFarted
             page = (index % mainPages.Length + mainPages.Length) % mainPages.Length; // wraps around
             for (int i = 0; i < mainPages.Length; i++) mainPages[i].SetActive(i == page);
             if (pageLabel != null) pageLabel.text = (page + 1) + "/" + mainPages.Length;
+            if (titleText != null && (lockerPage == null || !lockerPage.activeSelf)) titleText.text = MainTitle();
             Refresh();
         }
 
@@ -143,11 +146,13 @@ namespace GuessWhoFarted
             else if (panel.activeSelf && Time.time - lastUsed > autoHideSeconds) panel.SetActive(false);
         }
 
+        string MainTitle() => pageTitles != null && page < pageTitles.Length ? pageTitles[page] : "TEST MENU";
+
         void ShowLocker(bool locker)
         {
             if (mainPage != null) mainPage.SetActive(!locker);
             if (lockerPage != null) lockerPage.SetActive(locker);
-            if (titleText != null) titleText.text = locker ? "LOCKER" : "TEST MENU";
+            if (titleText != null) titleText.text = locker ? "LOCKER" : MainTitle();
             Refresh();
         }
 

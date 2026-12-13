@@ -17,6 +17,7 @@ namespace GuessWhoFarted.EditorTools
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             var body = root.AddComponent<AvatarBody>();
             body.head = head;
+            body.headBone = FindDeep(model.transform, "Head"); // the neck turns the head; the body follows only past a limit
             const float scale = 0.82f;
             body.eyeHeight = 0.53f * scale;
             body.backOffset = 0.39f * scale;
@@ -26,7 +27,7 @@ namespace GuessWhoFarted.EditorTools
             ik.transform.SetParent(model.transform, false);
             builder.layers.Add(new RigLayer(ik, true));
             var hands = root.AddComponent<GorillaHands>();
-            hands.handScale = 0.92f;
+            hands.handScale = 0.8f; // claws a little smaller (esti)
             hands.slothGrip = true;
             hands.wristOffset = new Vector3(0f, -0.01f, -0.055f);
             hands.fingerCurl = 39f;
@@ -63,6 +64,122 @@ namespace GuessWhoFarted.EditorTools
                 SetLayerRecursive(tie, PlayerLayer);
             }
             model.transform.localScale = Vector3.one * scale;
+            return root;
+        }
+
+        /// <summary>
+        /// A bot sloth (student or teacher), the same model as the player. Arms move with IK through a
+        /// <see cref="SlothPuppet"/>. The root is at the bottom of the body (on the seat or the floor).
+        /// </summary>
+        static GameObject SlothBot(string name, float scale, Color tint, string hat, string glasses, string backpack, bool teacher)
+        {
+            var root = new GameObject(name);
+            var pivot = new GameObject("Model").transform; // kept on the floor by the teacher's AI
+            pivot.SetParent(root.transform, false);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/GuessWhoFarted/Models/Sloth/Sloth.prefab"), pivot);
+            var animator = model.AddComponent<Animator>();
+            animator.runtimeAnimatorController = EmptyController();
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+            // Each bot gets its own fur colour.
+            string matPath = "Assets/GuessWhoFarted/Generated/SlothFur " + name + ".mat";
+            var renderers = model.GetComponentsInChildren<SkinnedMeshRenderer>();
+            var fur = new Material(renderers[0].sharedMaterials[0]) { name = "SlothFur " + name };
+            fur.SetColor("_BaseColor", tint);
+            AssetDatabase.DeleteAsset(matPath);
+            AssetDatabase.CreateAsset(fur, matPath);
+            foreach (var smr in renderers)
+            {
+                var mats = smr.sharedMaterials;
+                mats[0] = fur;
+                smr.sharedMaterials = mats;
+                smr.updateWhenOffscreen = true;
+            }
+
+            // Arms: two-bone IK to targets the puppet moves; elbows out, down and back.
+            var builder = model.AddComponent<RigBuilder>();
+            var ik = new GameObject("IK").AddComponent<Rig>();
+            ik.transform.SetParent(model.transform, false);
+            builder.layers.Add(new RigLayer(ik, true));
+            Transform Arm(string side, float x)
+            {
+                var go = new GameObject("Arm IK " + side);
+                go.transform.SetParent(ik.transform, false);
+                var target = new GameObject("Target " + side).transform;
+                target.SetParent(root.transform, false);
+                var wrist = FindDeep(model.transform, "Wrist." + side);
+                target.position = wrist.position;
+                var hint = new GameObject("Hint").transform;
+                hint.SetParent(model.transform, false);
+                hint.localPosition = new Vector3(x * 0.6f, -0.05f, -0.35f);
+                var c = go.AddComponent<TwoBoneIKConstraint>();
+                c.data.root = FindDeep(model.transform, "UpperArm." + side);
+                c.data.mid = FindDeep(model.transform, "LowerArm." + side);
+                c.data.tip = wrist;
+                c.data.target = target;
+                c.data.hint = hint;
+                c.data.targetPositionWeight = 1f;
+                c.data.targetRotationWeight = 0f;
+                c.data.hintWeight = 1f;
+                c.weight = 1f;
+                return target;
+            }
+            var puppet = root.AddComponent<SlothPuppet>();
+            puppet.model = model.transform;
+            puppet.leftTarget = Arm("L", -1f);
+            puppet.rightTarget = Arm("R", 1f);
+            if (teacher)
+            {
+                puppet.leftRest = new Vector3(-0.36f, -0.3f, 0.18f);
+                puppet.rightRest = new Vector3(0.3f, -0.2f, 0.32f); // holds the ruler a little forward
+            }
+            else
+            {
+                // On the desk in front.
+                puppet.leftRest = new Vector3(-0.2f, -0.06f, 0.46f);
+                puppet.rightRest = new Vector3(0.2f, -0.06f, 0.46f);
+            }
+
+            // Cosmetics, placed like the player's (model space before scaling).
+            var skull = FindDeep(model.transform, "Head");
+            var torso = FindDeep(model.transform, "Torso");
+            const float width = .51f;
+            GameObject Wear(CosmeticSpec[] list, string file, Transform bone, System.Func<CosmeticSpec, Vector3> at, bool front)
+            {
+                var spec = System.Array.Find(list, h => h.file == file);
+                var item = Cosmetics(new[] { spec }, bone, 0, at, width, front)[0];
+                item.model.SetActive(true);
+                return item.model;
+            }
+            if (hat != null) Wear(Hats, hat, skull, s => model.transform.TransformPoint(0f, .775f - s.sink * .46f, .19f), false);
+            if (glasses != null) Wear(GlassesList, glasses, skull, s => model.transform.TransformPoint(0f, .53f, .406f), true);
+            if (backpack != null) Wear(Backpacks, backpack, torso, s => model.transform.TransformPoint(0f, .09f, -.39f), false);
+            if (teacher)
+            {
+                var tie = PlaceModel(CosmeticsDir + "bowtie.fbx", torso, Vector3.zero, 0f, 1f, FitAxis.Width, false);
+                FitWidth(tie, width * .54f);
+                NotStatic(tie);
+                tie.transform.position = model.transform.TransformPoint(0f, .25f, .22f);
+
+                // Ruler held in the right claw, pointing forward and a little down.
+                var hand = FindDeep(model.transform, "Wrist." + "R");
+                var ruler = AlongZ(RulerModel, root.transform, "Ruler", 0.6f, Vector3.zero, Quaternion.identity, Quaternion.Euler(0f, -90f, 0f));
+                ruler.transform.position = hand.position + model.transform.forward * 0.05f;
+                ruler.transform.rotation = Quaternion.LookRotation(root.transform.forward + Vector3.down * 0.3f, Vector3.up);
+                ruler.transform.SetParent(hand, true);
+            }
+
+            // Sitting/standing on the root: the bottom of the body is about 0.5 under the model's origin.
+            model.transform.localScale = Vector3.one * scale;
+            model.transform.localPosition = new Vector3(0f, 0.5f * scale, 0f);
+
+            float height = 1.3f * scale;
+            var col = root.AddComponent<CapsuleCollider>(); // the teacher's ruler hits this
+            col.radius = 0.3f;
+            col.height = height;
+            col.center = new Vector3(0f, height / 2f, 0f);
+            SetLayerRecursive(root, NpcLayer);
             return root;
         }
     }

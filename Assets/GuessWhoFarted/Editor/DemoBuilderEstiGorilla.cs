@@ -313,6 +313,7 @@ namespace GuessWhoFarted.EditorTools
                 isLeft = isLeft,
                 follow = follow,
                 ikTarget = target,
+                ikHint = hint,
                 upperArm = upper,
                 wrist = wrist,
                 index1 = FindDeep(model, "Index." + side),

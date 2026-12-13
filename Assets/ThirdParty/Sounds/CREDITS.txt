@@ -20,3 +20,7 @@ Effects
 - ruler_02..05.wav: "Thwack Sounds" by AntumDeluge, CC0. https://opengameart.org/content/thwack-sounds
 - click.ogg, correct.ogg, wrong.ogg: Kenney "Interface Sounds", CC0. https://kenney.nl/assets/interface-sounds
 - bell.ogg, window.ogg, desk_slap.ogg: Kenney "Impact Sounds", CC0. https://kenney.nl/assets/impact-sounds
+
+Version 15
+- fart_game.wav: a simple cartoon fart made for this game (synthesised, no recording). Since version 15 it is
+  the only fart sound, and cough_03.wav the only cough (esti asked for one simple sound per thing).

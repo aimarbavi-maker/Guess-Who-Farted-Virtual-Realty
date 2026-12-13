@@ -35,6 +35,10 @@ namespace GuessWhoFarted
 
         public NavMeshSurface navMeshSurface;
         public Animator animator;
+        [Tooltip("The visible model (kept on the floor); the animator's object when empty.")]
+        public Transform model;
+        [Tooltip("Moves the sloth teacher's arms (walking, working, ruler swing).")]
+        public SlothPuppet puppet;
         public List<TeacherTaskPoint> route = new List<TeacherTaskPoint>();
 
         [Header("Hearing")]
@@ -122,6 +126,7 @@ namespace GuessWhoFarted
 
         void Update()
         {
+            if (puppet != null) puppet.working = state == State.Working && Current != null && Current.kind != TeacherTaskKind.Patrol;
             if (animator != null)
             {
                 animator.SetFloat(SpeedParam, agent.velocity.magnitude);
@@ -189,6 +194,7 @@ namespace GuessWhoFarted
                         stateEndTime = Time.time + swingDelay;
                         if (agent.isOnNavMesh) agent.isStopped = true;
                         if (animator != null) animator.SetTrigger(HitParam);
+                        if (puppet != null) puppet.Hit();
                     }
                     else if (agent.isOnNavMesh)
                     {
@@ -215,8 +221,8 @@ namespace GuessWhoFarted
         // The NavMesh surface can sit a few centimetres above the real floor; keep the visible model on it.
         void LateUpdate()
         {
-            if (animator == null) return;
-            var model = animator.transform;
+            var model = this.model != null ? this.model : animator != null ? animator.transform : null;
+            if (model == null) return;
             Vector3 origin = transform.position + Vector3.up * 1f;
             if (Physics.Raycast(origin, Vector3.down, out var hit, 2.5f, 1 << 0, QueryTriggerInteraction.Ignore))
                 model.position = new Vector3(model.position.x, hit.point.y, model.position.z);

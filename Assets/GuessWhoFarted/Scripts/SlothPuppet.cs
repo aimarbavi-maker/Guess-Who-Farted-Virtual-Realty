@@ -1,0 +1,85 @@
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace GuessWhoFarted
+{
+    /// <summary>
+    /// Moves a bot sloth's arms (through its two-bone IK targets): breathing, little idle gestures,
+    /// arms swinging while walking, a writing hand at the board and a ruler swing when it hits.
+    /// Positions are in the model's own (unscaled) space, so the same numbers work for any size.
+    /// </summary>
+    public class SlothPuppet : MonoBehaviour
+    {
+        public Transform model;
+        public Transform leftTarget, rightTarget;
+        [Tooltip("Where the hands rest (model space): on the desk for students, hanging for the teacher.")]
+        public Vector3 leftRest = new Vector3(-0.3f, -0.35f, 0.3f);
+        public Vector3 rightRest = new Vector3(0.3f, -0.35f, 0.3f);
+        public NavMeshAgent agent;
+        [Tooltip("Set by the teacher's AI while it works (writes on the board, types, opens windows).")]
+        public bool working;
+
+        float seed, nextGesture, gestureStart = -10f, hitStart = -10f;
+        int gestureHand;
+        Vector3 walkPhasePos;
+        float walkPhase;
+
+        void Awake()
+        {
+            seed = Random.value * 100f;
+            nextGesture = Time.time + Random.Range(2f, 6f);
+            walkPhasePos = transform.position;
+        }
+
+        /// <summary>Raise the right arm and swing it down (the teacher's ruler).</summary>
+        public void Hit() => hitStart = Time.time;
+
+        void LateUpdate()
+        {
+            if (model == null || leftTarget == null || rightTarget == null) return;
+            float t = Time.time + seed;
+            Vector3 breathe = new Vector3(0f, Mathf.Sin(t * 1.6f) * 0.012f, 0f);
+            Vector3 l = leftRest + breathe, r = rightRest + breathe;
+
+            // Walking: arms swing forward and back, opposite to each other.
+            float speed = agent != null && agent.enabled ? agent.velocity.magnitude : 0f;
+            walkPhase += Vector3.Distance(transform.position, walkPhasePos) * 3.2f;
+            walkPhasePos = transform.position;
+            float walk = Mathf.Clamp01(speed / 1.2f);
+            float swing = Mathf.Sin(walkPhase) * 0.22f * walk;
+            l += new Vector3(0f, Mathf.Abs(swing) * 0.2f, swing);
+            r += new Vector3(0f, Mathf.Abs(swing) * 0.2f, -swing);
+
+            // Working: the right hand goes up in front and moves in little circles.
+            if (working && walk < 0.2f)
+                r = new Vector3(0.22f, 0.15f, 0.55f) + new Vector3(Mathf.Sin(t * 7f) * 0.06f, Mathf.Cos(t * 5f) * 0.04f, 0f);
+
+            // Now and then a small gesture: scratch the head or stretch an arm.
+            if (Time.time >= nextGesture && walk < 0.2f && !working)
+            {
+                gestureStart = Time.time;
+                gestureHand = Random.value < 0.5f ? 0 : 1;
+                nextGesture = Time.time + Random.Range(4f, 10f);
+            }
+            float g = Time.time - gestureStart;
+            if (g < 1.6f)
+            {
+                float k = Mathf.Sin(Mathf.Clamp01(g / 1.6f) * Mathf.PI);
+                var up = new Vector3(gestureHand == 0 ? -0.18f : 0.18f, 0.45f + Mathf.Sin(g * 14f) * 0.03f, 0.22f);
+                if (gestureHand == 0) l = Vector3.Lerp(l, up, k); else r = Vector3.Lerp(r, up, k);
+            }
+
+            // Hit: up over the head, then down in front.
+            float h = Time.time - hitStart;
+            if (h < 0.7f)
+            {
+                var raised = new Vector3(0.25f, 0.75f, 0.05f);
+                var down = new Vector3(0.2f, -0.05f, 0.65f);
+                r = h < 0.3f ? Vector3.Lerp(r, raised, h / 0.3f) : Vector3.Lerp(raised, down, Mathf.Clamp01((h - 0.3f) / 0.15f));
+            }
+
+            leftTarget.position = model.TransformPoint(l);
+            rightTarget.position = model.TransformPoint(r);
+        }
+    }
+}

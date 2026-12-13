@@ -289,10 +289,11 @@ namespace GuessWhoFarted.EditorTools
 
             var bodyGo = new GameObject("Body") { layer = PlayerLayer };
             bodyGo.transform.SetParent(camGo.transform, false);
-            bodyGo.transform.localPosition = new Vector3(0f, -0.24f, -0.06f);
+            // Reaches the bottom of the sloth's body (about 0.65 m under the eyes), so it can't sink into the floor.
+            bodyGo.transform.localPosition = new Vector3(0f, -0.34f, -0.06f);
             var body = bodyGo.AddComponent<CapsuleCollider>();
             body.radius = 0.15f;
-            body.height = 0.5f;
+            body.height = 0.6f;
 
             var left = new GameObject("LeftHand Controller");
             left.transform.SetParent(cameraOffset.transform, false);
@@ -523,32 +524,34 @@ namespace GuessWhoFarted.EditorTools
                 t.SetParent(main, false);
                 return t;
             }
-            var page1 = Page("Page 1");
+            // Sorted by topic: the page's name is in the header.
+            var page1 = Page("Page Game");
             float y = 0.12f;
             menu.roleButton = MenuButton(page1, y, "Role", "blue", out menu.roleLabel, out menu.roleBackground); y -= step;
-            menu.flyButton = MenuButton(page1, y, "Fly", "red", out menu.flyLabel, out menu.flyBackground); y -= step;
-            menu.speedButton = MenuButton(page1, y, "Speed", "blue", out menu.speedLabel, out _); y -= step;
-            menu.jumpButton = MenuButton(page1, y, "Super jump", "red", out menu.jumpLabel, out menu.jumpBackground); y -= step;
-            menu.longArmsButton = MenuButton(page1, y, "Long arms", "red", out menu.longArmsLabel, out menu.longArmsBackground);
-            var page2 = Page("Page 2");
-            y = 0.12f;
-            menu.sizeButton = MenuButton(page2, y, "Size", "blue", out menu.sizeLabel, out _); y -= step;
-            menu.lockerButton = MenuButton(page2, y, "Locker", "yellow", out var lockerLabel, out _); y -= step;
+            menu.lockerButton = MenuButton(page1, y, "Locker", "yellow", out var lockerLabel, out _); y -= step;
             lockerLabel.color = new Color(0.25f, 0.18f, 0.05f);
-            menu.restartButton = MenuButton(page2, y, "Restart class", "blue", out _, out _); y -= step;
-            menu.lobbyButton = MenuButton(page2, y, "Back to lobby", "blue", out _, out _); y -= step;
-            menu.cameraButton = MenuButton(page2, y, "3rd person", "red", out menu.cameraLabel, out menu.cameraBackground);
-            var page3 = Page("Page 3");
+            menu.restartButton = MenuButton(page1, y, "Restart class", "blue", out _, out _); y -= step;
+            menu.lobbyButton = MenuButton(page1, y, "Back to lobby", "blue", out _, out _);
+            var page2 = Page("Page Movement");
             y = 0.12f;
+            menu.speedButton = MenuButton(page2, y, "Speed", "blue", out menu.speedLabel, out _); y -= step;
+            menu.jumpButton = MenuButton(page2, y, "Super jump", "red", out menu.jumpLabel, out menu.jumpBackground); y -= step;
+            menu.flyButton = MenuButton(page2, y, "Fly", "red", out menu.flyLabel, out menu.flyBackground); y -= step;
+            menu.longArmsButton = MenuButton(page2, y, "Long arms", "red", out menu.longArmsLabel, out menu.longArmsBackground); y -= step;
+            menu.webButton = MenuButton(page2, y, "Web swing", "red", out menu.webLabel, out menu.webBackground);
+            var page3 = Page("Page View");
+            y = 0.12f;
+            menu.sizeButton = MenuButton(page3, y, "Size", "blue", out menu.sizeLabel, out _); y -= step;
+            menu.cameraButton = MenuButton(page3, y, "3rd person", "red", out menu.cameraLabel, out menu.cameraBackground); y -= step;
             menu.cameraModeButton = MenuButton(page3, y, "3rd person distance", "blue", out menu.cameraModeLabel, out _); y -= step;
-            menu.webButton = MenuButton(page3, y, "Web swing", "red", out menu.webLabel, out menu.webBackground); y -= step;
             menu.realisticButton = MenuButton(page3, y, "Realistic graphics", "red", out menu.realisticLabel, out menu.realisticBackground);
             menu.mainPages = new[] { page1.gameObject, page2.gameObject, page3.gameObject };
+            menu.pageTitles = new[] { "GAME", "MOVEMENT", "VIEW" };
             float arrowsY = 0.12f - step * 5.3f;
             menu.prevPageButton = MenuButton(main, arrowsY, "<", "yellow", out var prevLabel, out _, -0.11f, 0.07f);
             menu.nextPageButton = MenuButton(main, arrowsY, ">", "yellow", out var nextLabel, out _, 0.11f, 0.07f);
             prevLabel.color = nextLabel.color = new Color(0.25f, 0.18f, 0.05f);
-            menu.pageLabel = PanelText("Page Label", main, new Vector3(0f, arrowsY, 0f), "1/2", 0.15f, new Vector2(0.12f, 0.045f));
+            menu.pageLabel = PanelText("Page Label", main, new Vector3(0f, arrowsY, 0f), "1/3", 0.15f, new Vector2(0.12f, 0.045f));
 
             // Locker page: hats, glasses and backpacks from Poly Pizza (see CREDITS.txt).
             var locker = new GameObject("Locker Page").transform;
@@ -940,20 +943,21 @@ namespace GuessWhoFarted.EditorTools
             }
             gm.hallwaySpot = Spot("Hallway Spot", new Vector3(0f, 0.4f, -D / 2f - 2.3f), 0f);
 
-            // Bot students: gorillas like the player (legless), each with its own fur and outfit.
-            var studentCtrl = GorillaController();
+            // Bot students: sloths like the player, each with its own fur and outfit.
             var furs = new[] { new Color(0.36f, 0.2f, 0.1f), new Color(0.05f, 0.05f, 0.06f), new Color(0.45f, 0.2f, 0.08f), new Color(0.38f, 0.38f, 0.4f), new Color(0.5f, 0.42f, 0.32f),
                                new Color(0.25f, 0.15f, 0.08f), new Color(0.55f, 0.35f, 0.2f), new Color(0.2f, 0.2f, 0.22f), new Color(0.42f, 0.28f, 0.15f) };
             var hats = new[] { "cap_google", "beanie", "propeller", null, "headphones_toastie", "santa", null, "cowboy_google", "beanie" };
             var glasses = new[] { null, "heartglasses", null, "sunglasses_jeremy", null, null, "partyglasses", null, null };
             var packs = new[] { "backpack_jeremy", "backpack_alex", "backpack_q1", "backpack_toastie", "backpack_jeremy", "backpack_alex", "backpack_toastie", "backpack_q1", "backpack_jeremy" };
             var botNames = new[] { "Lucy", "Mark", "Sarah", "Hugo", "Nora", "Ike", "Paula", "Danny", "Amy" };
+            // Sloths like the player, each with its own fur tint (multiplies the fur texture).
+            var slothTints = new[] { new Color(1f, 0.85f, 0.7f), new Color(0.55f, 0.5f, 0.48f), new Color(1f, 0.7f, 0.5f), new Color(0.8f, 0.82f, 0.85f), new Color(1f, 0.95f, 0.85f),
+                                     new Color(0.7f, 0.55f, 0.42f), new Color(1f, 0.8f, 0.62f), new Color(0.62f, 0.62f, 0.65f), new Color(0.9f, 0.72f, 0.55f) };
             int[] botSeats = { 1, 3, 5, 6, 8, 11, 12, 14, 18 }; // the rest are free (the player's seat among them)
             for (int i = 0; i < botSeats.Length; i++)
             {
-                var student = GorillaBot("Student " + botNames[i], 1.45f, studentCtrl, furs[i], hats[i], glasses[i], packs[i], false);
-                student.transform.position = seats[botSeats[i]] + new Vector3(0f, 0.42f, 0.05f); // seat height of the chair
-                SitOnRoot(student);
+                var student = SlothBot("Student " + botNames[i], 0.82f, slothTints[i], hats[i], glasses[i], packs[i], false);
+                student.transform.position = seats[botSeats[i]] + new Vector3(0f, 0.44f, 0.05f); // on the seat of the chair
                 var identity = student.AddComponent<StudentIdentity>();
                 identity.displayName = botNames[i];
                 var bot = student.AddComponent<BotStudent>();
@@ -962,7 +966,7 @@ namespace GuessWhoFarted.EditorTools
             }
 
             // Bot teacher (legless, holding a ruler)
-            var teacher = GorillaBot("Teacher", 1.8f, GorillaTeacherController(), new Color(0.16f, 0.16f, 0.17f), null, null, null, true);
+            var teacher = SlothBot("Teacher", 1.15f, new Color(0.5f, 0.47f, 0.45f), null, null, null, true);
             teacher.transform.position = new Vector3(0f, 0f, 4.4f + F);
             teacher.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             var agent = teacher.AddComponent<NavMeshAgent>();
@@ -988,7 +992,9 @@ namespace GuessWhoFarted.EditorTools
             status.color = new Color(1f, 0.92f, 0.3f);
             ai.statusText = status;
             ai.navMeshSurface = surface;
-            ai.animator = teacher.GetComponentInChildren<Animator>();
+            ai.model = teacher.transform.Find("Model");
+            ai.puppet = teacher.GetComponent<SlothPuppet>();
+            ai.puppet.agent = agent;
             var boardLook = Spot("Look Board", new Vector3(0f, 1.6f, D / 2f));
             var screenLook = computer.screen.transform;
             var boardSpot = Spot("Spot Board", new Vector3(1.0f, 0f, 4.7f + F));
