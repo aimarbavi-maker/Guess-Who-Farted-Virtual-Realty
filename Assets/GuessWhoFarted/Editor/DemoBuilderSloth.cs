@@ -62,6 +62,17 @@ namespace GuessWhoFarted.EditorTools
                 crown.SetActive(false);
                 root.AddComponent<GoldenCrown>().crown = crown;
             }
+
+            // Wardrobe cosmetics (lobby buttons by the mirror). The crown is the secrets reward, not a free hat.
+            var cosmetics = root.AddComponent<PlayerCosmetics>();
+            var bodyR = model.transform.Find("SlothBody").GetComponent<Renderer>();
+            cosmetics.furRenderers = new[] { bodyR, headR };
+            cosmetics.furMaterialIndex = Mathf.Max(0, System.Array.FindIndex(bodyR.sharedMaterials, m => m != null && m.name.Contains("Fur")));
+            float headWidth = headTop.size.x, headHeight = headTop.size.y;
+            cosmetics.hats = Cosmetics(System.Array.FindAll(Hats, s => s.file != "crown"), body.headBone, PlayerHeadLayer, s =>
+                new Vector3(headTop.center.x, headTop.max.y - 0.03f - s.sink * headHeight * 0.3f, headTop.center.z + headTop.size.z * 0.12f), headWidth);
+            cosmetics.glasses = Cosmetics(GlassesList, body.headBone, PlayerHeadLayer, s =>
+                new Vector3(headTop.center.x, headTop.center.y + headHeight * 0.04f, headTop.max.z + 0.01f), headWidth * 0.8f, frontAtAnchor: true);
             return root;
         }
 

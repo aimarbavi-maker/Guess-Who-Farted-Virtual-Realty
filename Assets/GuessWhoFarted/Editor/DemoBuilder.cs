@@ -759,6 +759,22 @@ namespace GuessWhoFarted.EditorTools
 
             // Mirror on the right wall to see your own character, with the menu help next to it.
             Mirror(env, new Vector3(W / 2f - 0.06f, 1.45f, 5.6f + F), -90f, 1.6f, 2.2f);
+            // Wardrobe next to the mirror: hats, glasses and fur colour for your sloth.
+            var wardrobe = Sign(env, "Wardrobe", new Vector3(W / 2f - 0.06f, 1.05f, 3.95f + F), 90f);
+            Panel(wardrobe, "Backing", new Vector3(0f, 0.05f, 0.02f), new Vector2(0.9f, 0.85f), PanelSprite, PanelColor, 0.12f);
+            PanelText("WardrobeTitle", wardrobe, new Vector3(0f, 0.36f, 0f), "WARDROBE", 1.1f, new Vector2(0.85f, 0.15f));
+            var buttons = new GameObject("Buttons").transform;
+            buttons.SetParent(wardrobe, false);
+            buttons.localScale = Vector3.one * 2f;
+            var slots = new[] { Locker.Slot.Hat, Locker.Slot.Glasses, Locker.Slot.Fur };
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var b = MenuButton(buttons, 0.1f - i * 0.09f, slots[i].ToString(), "blue", out var label, out _, 0f, 0.36f);
+                var wb = b.gameObject.AddComponent<WardrobeButton>();
+                wb.slot = slots[i];
+                wb.label = label;
+                label.fontSize *= 1.6f;
+            }
             var menuCard = Sign(env, "MenuHelpCard", new Vector3(W / 2f - 0.06f, 1.6f, 7.8f + F), 90f);
             Panel(menuCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(1.9f, 1.1f), PanelSprite, PanelColor, 0.15f);
             Icon(menuCard, "Y", new Vector3(0f, 0.25f, 0.01f), PromptSprite("quest_button_y"), 0.4f);
