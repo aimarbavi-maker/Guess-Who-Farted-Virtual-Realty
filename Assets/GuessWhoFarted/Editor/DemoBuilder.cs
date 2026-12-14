@@ -292,11 +292,16 @@ namespace GuessWhoFarted.EditorTools
             var bodyGo = new GameObject("Body") { layer = PlayerLayer };
             bodyGo.transform.SetParent(camGo.transform, false);
             // Reaches the bottom of the sloth's body (about 0.65 m under the eyes), so it can't sink into the floor.
-            // Shorter body (v20, esti): the bottom is 0.5 m under the eyes, so the hands reach the floor easily.
-            bodyGo.transform.localPosition = new Vector3(0f, -0.26f, -0.06f);
+            // Shorter body (v20, esti): the bottom was 0.5 m under the eyes, so the hands reach the floor easily.
+            // v33 (esti: "the body hitbox is too tall, I feel stuck"): shorter body, 0.4 m under the eyes, and no friction,
+            // so it slides over floors and steps instead of dragging when the hands push.
+            bodyGo.transform.localPosition = new Vector3(0f, -0.2f, -0.06f);
             var body = bodyGo.AddComponent<CapsuleCollider>();
-            body.radius = 0.15f;
-            body.height = 0.48f;
+            body.radius = 0.13f;
+            body.height = 0.4f;
+            var slippery = new PhysicsMaterial("PlayerBody") { dynamicFriction = 0f, staticFriction = 0f, frictionCombine = PhysicsMaterialCombine.Minimum, bounciness = 0f };
+            body.sharedMaterial = slippery;
+            head.sharedMaterial = slippery;
 
             var left = new GameObject("LeftHand Controller");
             left.transform.SetParent(cameraOffset.transform, false);
@@ -340,7 +345,7 @@ namespace GuessWhoFarted.EditorTools
             player.jumpMultiplier = 1.15f;
             player.verticalLaunchScale = 0.5f;
             player.minimumRaycastDistance = 0.05f;
-            player.defaultSlideFactor = 0.015f; // hands grip the floor more (esti: running should feel stuck to the ground)
+            player.defaultSlideFactor = 0.03f; // v33: back to the original value; 0.015 made the hands grip too much (esti: "I feel stuck")
             player.defaultPrecision = 0.995f;
             player.locomotionEnabledLayers = 1 << 0; // Default layer only
 

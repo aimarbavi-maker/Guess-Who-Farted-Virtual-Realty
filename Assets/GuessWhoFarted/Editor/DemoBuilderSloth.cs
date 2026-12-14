@@ -6,7 +6,7 @@ namespace GuessWhoFarted.EditorTools
 {
     public static partial class DemoBuilder
     {
-        /// <summary>The player's sloth: eyes to bottom of the body = 0.5 m, matching the body collider (v20, was 0.82).</summary>
+        /// <summary>The player's sloth: eyes to bottom of the body = 0.5 m (v20, was 0.82). The body collider is 0.1 m shorter since v33.</summary>
         const float PlayerSlothScale = 0.62f;
 
         static GameObject SlothBodyFor(Transform rig, Transform head, string name, Transform leftHand, Transform rightHand)
