@@ -33,6 +33,7 @@ namespace GuessWhoFarted
             var bone = Bone(part);
             if (bone == null || gone.Contains(part)) return null;
             gone.Add(part);
+            PlayerStats.LimbRipped();
 
             var partBones = new HashSet<Transform>(bone.GetComponentsInChildren<Transform>(true));
             var piece = new GameObject("Ripped " + part);

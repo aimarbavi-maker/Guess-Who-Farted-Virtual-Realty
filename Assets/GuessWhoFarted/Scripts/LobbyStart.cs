@@ -19,7 +19,11 @@ namespace GuessWhoFarted
         {
             GetComponent<HandButton>().onPressed.AddListener(() => StartClass(true));
             if (lastResultText != null)
+            {
                 lastResultText.text = string.IsNullOrEmpty(Session.LastResult) ? "" : "Last match:\n" + Session.LastResult;
+                if (lastResultText.text.Length > 0) lastResultText.text += "\n";
+                lastResultText.text += "<size=68%>" + PlayerStats.Summary() + "</size>";
+            }
         }
 
         float nextRefresh;

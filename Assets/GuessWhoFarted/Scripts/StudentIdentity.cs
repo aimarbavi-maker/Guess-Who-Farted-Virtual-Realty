@@ -50,6 +50,7 @@ namespace GuessWhoFarted
         {
             if (knockedOut) return;
             knockedOut = true;
+            PlayerStats.KnockOut(isPlayer);
             var gm = GameManager.Instance;
             Popup.Show("KNOCKED OUT!", HeadPosition + Vector3.up * 0.35f, new Color(0.75f, 0.35f, 1f), gm != null ? gm.popupFont : null);
             if (isPlayer)

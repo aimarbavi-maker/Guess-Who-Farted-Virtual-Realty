@@ -167,6 +167,7 @@ namespace GuessWhoFarted
         {
             if (Result != MatchResult.None) return;
             Result = result;
+            PlayerStats.ClassEnded(result);
             endTime = Time.time + returnToLobbyDelay;
             Session.LastResult = Summary;
             Sfx.Play2D(Sfx.Bell, 1f);
