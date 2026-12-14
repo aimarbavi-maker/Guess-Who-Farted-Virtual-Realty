@@ -7,3 +7,8 @@ Textures from Poly Haven (https://polyhaven.com), CC0 (public domain), 1k JPG, d
 
 Models added in v9 (polyhaven.com, CC0), converted glTF -> FBX in Blender, textures in Models/Textures:
 - SchoolChair_01, SchoolDesk_01, drawer_cabinet, modern_ceiling_lamp_01 (1k colour + normal maps).
+
+School lobby floors (version 31), CC0, from https://polyhaven.com (1k diffuse and normal maps):
+- marble_tiles: https://polyhaven.com/a/marble_tiles
+- large_grey_tiles: https://polyhaven.com/a/large_grey_tiles
+- wood_floor: https://polyhaven.com/a/wood_floor

@@ -4,16 +4,12 @@ namespace GuessWhoFarted.EditorTools
 {
     public static partial class DemoBuilder
     {
-        static void LobbySecrets(Transform env)
+        static void LobbySecrets(Transform env, Vector3[] spots)
         {
             var gold = Mat("SecretGold", new Color(1f, 0.55f, 0.035f), smoothness: 0.85f, emissive: true);
             var core = Mat("SecretCore", new Color(0.13f, 0.055f, 0.01f));
 
-            Roll(1, new Vector3(-15.6f, 0.35f, 14.65f)); // Behind the chill corner beanbag.
-            Roll(2, new Vector3(-3.5f, 2.55f, -12.4f));  // Above the monkey bars.
-            Roll(3, new Vector3(3.4f, 1.5f, -13f));     // Left end of the easy arch.
-            Roll(4, new Vector3(14.9f, 2.15f, -11.8f));  // Far ledge of the hard beam.
-            Roll(5, new Vector3(17.35f, 0.4f, -16.35f)); // Corner behind the hard finish gate.
+            for (int i = 0; i < spots.Length; i++) Roll(i + 1, spots[i]);
 
             void Roll(int id, Vector3 position)
             {

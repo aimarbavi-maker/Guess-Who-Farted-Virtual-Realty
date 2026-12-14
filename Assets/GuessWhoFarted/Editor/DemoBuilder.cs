@@ -702,10 +702,10 @@ namespace GuessWhoFarted.EditorTools
         {
             var scene = NewScene("Lobby");
             var env = new GameObject("Environment").transform;
-            var look = new RoomLook { wall = "beige_wall_001", floor = "floor_tiles_06", ceiling = "ceiling_interior", floorRepeat = 1.5f, wallTint = new Color(0.95f, 0.92f, 1f) };
+            var look = new RoomLook { wall = "beige_wall_001", floor = "marble_tiles", ceiling = "ceiling_interior", floorRepeat = 2f, wallTint = new Color(0.95f, 0.92f, 1f) };
             // A big lobby (36 x 34 m, 6 m high): the front is for starting the game, the back left is a
             // playground and the back right has three obstacle courses.
-            const float W = 36f, D = 34f, H = 6f;
+            const float W = LobbyW, D = LobbyD, H = LobbyH; // a 4-level school building, see DemoBuilderLobby2
             const float F = D / 2f - 11f, L = W / 2f - 13f; // how much further the front and side walls are than in the old 26 x 22 lobby
             TexturedRoom(env, W, D, H, look, null);
 
@@ -720,11 +720,20 @@ namespace GuessWhoFarted.EditorTools
             Model("pottedPlant", env, new Vector3(-W / 2f + 0.6f, 0f, D / 2f - 0.6f), 0f, 1.3f);
             Model("pottedPlant", env, new Vector3(W / 2f - 0.6f, 0f, D / 2f - 0.6f), 0f, 1.3f);
             V9Prop("trash_q", env, new Vector3(W / 2f - 0.5f, 0f, 1.0f + F), 0f, 0.6f);
-            // Hanging lamps (Poly Haven "Modern Ceiling Lamp 01", CC0)
-            foreach (float lx in new[] { -12f, -4f, 4f, 12f })
-                foreach (float lz in new[] { 12f, 4f, -4f, -12f })
-                    GlowingLamp(PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 1.1f, lz), 0f, 1.1f, FitAxis.Height, false), 7f);
-            PlaygroundV9(env, W, D);
+            // The school building with its floors, and what's on each floor (DemoBuilderLobby2).
+            SchoolBuilding(env);
+            EntranceHall(env);
+            var playTop = WorldBounds(Recess(env));
+            var bleacher = Gym(env).GetComponent<Renderer>().bounds;
+            Rooftop(env);
+            LobbySecrets(env, new[]
+            {
+                new Vector3(-W / 2f + 0.45f, 2.05f, 5.2f),                       // on top of the last locker
+                new Vector3(playTop.center.x, playTop.max.y + 0.15f, playTop.center.z), // on the roof of the play structure
+                new Vector3(bleacher.center.x, bleacher.max.y + 0.2f, bleacher.max.z - 0.4f), // end of the top bleacher
+                new Vector3(4.2f, Floor2 + 4.4f, -D / 2f + 0.35f),               // top of the climbing wall
+                new Vector3(19.5f, Roof + 0.9f, -15f),                           // in a rooftop planter, by the tree
+            });
             // The lobby camera on its tripod, looking at the start area, with a big TV on the left wall.
             BuildLobbyCamera(env, new Vector3(-3.2f, 0f, 8.6f + F), 160f, new Vector3(-W / 2f + 0.06f, 2.4f, -0.5f + F), -90f);
 

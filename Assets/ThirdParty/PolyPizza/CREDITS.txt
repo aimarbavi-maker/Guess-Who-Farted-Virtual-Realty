@@ -75,3 +75,13 @@ Version 11 (V11 folder; originals in V11/Source~)
 - stink_bomb.fbx: "Potion Green" by CreativeTechLab, https://poly.pizza/m/Rf3yt7NqwC (CC-BY 3.0), used as the stink bomb.
 - V11/window_q.fbx: "Window Large" by Quaternius, https://poly.pizza/m/EipzkrS9nG (Public Domain / CC0), used as the classroom window sashes.
 - V11/shelves_toastie.fbx: "Shelves" by J-Toastie, https://poly.pizza/m/OD78iJOQoN (CC-BY 3.0), the classroom shelf for the stink bomb and other items.
+
+Lobby minigames (version 31), in Lobby2/ (GLB -> FBX in Blender, originals in Source~):
+- hoop_armory.fbx: "Basket ball and hoop" by Armory_3D, public domain (CC0). https://poly.pizza/m/i3LLacyQP4
+  Only the ring and net kept (its ball removed).
+- basketball_toastie.fbx: "Basket Ball" by J-Toastie, CC-BY 3.0. https://poly.pizza/m/blRgRaL56h
+- vending_toastie.fbx: "Vending Machine" by J-Toastie, CC-BY 3.0. https://poly.pizza/m/ZhziWexNWk
+- locker_toastie.fbx: "Locker" by J-Toastie, CC-BY 3.0. https://poly.pizza/m/aGmZ4jQD2y
+- bench_quaternius.fbx: "Bench" by Quaternius, public domain (CC0). https://poly.pizza/m/jLxjFxFRpw
+- houseplant_quaternius.fbx: "Houseplant" by Quaternius, public domain (CC0). https://poly.pizza/m/bfLOqIV5uP
+- fiddleleaf_google.fbx: "Fiddle-leaf Plant" by Poly by Google, CC-BY 3.0. https://poly.pizza/m/2ag6_uuqsnb

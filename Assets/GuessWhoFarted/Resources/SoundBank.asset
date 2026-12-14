@@ -38,3 +38,4 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 1434559b62ce0ca4881e7ef4903c5978, type: 3}
   - {fileID: 8300000, guid: 091541206a5299140a873264271fb39a, type: 3}
   - {fileID: 8300000, guid: c6971388f45209f448fa0eea7e322cba, type: 3}
+  glassBreak: {fileID: 8300000, guid: ed5d191900b79e54092b24b09f9d826f, type: 3}
