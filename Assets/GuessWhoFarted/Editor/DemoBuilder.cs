@@ -732,8 +732,8 @@ namespace GuessWhoFarted.EditorTools
             var title = Text("Title", env, new Vector3(0f, 3.35f, wallZ), "GUESS WHO FARTED", 6f, new Vector2(8f, 0.8f));
             title.color = new Color(1f, 0.85f, 0.25f);
             var countdownCard = Sign(env, "CountdownCard", new Vector3(0f, 2.75f, wallZ), 0f);
-            Panel(countdownCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(4.2f, 0.55f), PanelSprite, PanelColor, 0.2f);
-            var countdown = PanelText("Countdown", countdownCard, Vector3.zero, "Touch START to play", 3.2f, new Vector2(4f, 0.5f));
+            Panel(countdownCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(4.2f, 0.75f), PanelSprite, PanelColor, 0.2f);
+            var countdown = PanelText("Countdown", countdownCard, Vector3.zero, "Touch START to play", 3.2f, new Vector2(4f, 0.7f));
 
             HelpCard(env, "Help Student", new Vector3(-2.15f, 1.15f, wallZ), 0f, "STUDENT", "blue", new[]
             {

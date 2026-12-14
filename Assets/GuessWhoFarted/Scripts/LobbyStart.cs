@@ -18,9 +18,18 @@ namespace GuessWhoFarted
         void Awake()
         {
             GetComponent<HandButton>().onPressed.AddListener(() => StartClass(true));
-            if (countdownText != null) countdownText.text = "Touch <color=#FFD84A>START</color> to play";
             if (lastResultText != null)
                 lastResultText.text = string.IsNullOrEmpty(Session.LastResult) ? "" : "Last match:\n" + Session.LastResult;
+        }
+
+        float nextRefresh;
+
+        // The lobby card also says how online is going, so you can see the other player joined.
+        void Update()
+        {
+            if (countdownText == null || Time.time < nextRefresh) return;
+            nextRefresh = Time.time + 0.5f;
+            countdownText.text = "Touch <color=#FFD84A>START</color> to play\n<size=55%>Online: " + NetSession.Status + "</size>";
         }
 
         /// <param name="share">Online: also take the other player to class (false when they pressed it).</param>
