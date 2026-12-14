@@ -729,9 +729,9 @@ namespace GuessWhoFarted.EditorTools
             BuildLobbyCamera(env, new Vector3(-3.2f, 0f, 8.6f + F), 160f, new Vector3(-W / 2f + 0.06f, 2.4f, -0.5f + F), -90f);
 
             float wallZ = D / 2f - 0.06f;
-            var title = Text("Title", env, new Vector3(0f, 3.35f, wallZ), "GUESS WHO FARTED", 6f, new Vector2(8f, 0.8f));
+            var title = Text("Title", env, new Vector3(0f, 3.6f, wallZ), "GUESS WHO FARTED", 6f, new Vector2(8f, 0.8f));
             title.color = new Color(1f, 0.85f, 0.25f);
-            var countdownCard = Sign(env, "CountdownCard", new Vector3(0f, 2.75f, wallZ), 0f);
+            var countdownCard = Sign(env, "CountdownCard", new Vector3(0f, 2.95f, wallZ), 0f);
             Panel(countdownCard, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(4.2f, 0.75f), PanelSprite, PanelColor, 0.2f);
             var countdown = PanelText("Countdown", countdownCard, Vector3.zero, "Touch START to play", 3.2f, new Vector2(4f, 0.7f));
 
@@ -741,13 +741,15 @@ namespace GuessWhoFarted.EditorTools
                 ("", "Cover mouth: sounds like a cough"),
                 ("", "Fart in a classmate's cough: +2%"),
                 ("", "Ruler hit: 1 minute out of class"),
+                ("", "Teacher fury: climb to the balcony!"),
             });
             HelpCard(env, "Help Teacher", new Vector3(2.15f, 1.15f, wallZ), 0f, "TEACHER", "yellow", new[]
             {
                 ("", "Hit the farter with your ruler"),
                 ("", "Look at a student up close to sniff"),
                 ("", "Open the windows to let the gas out"),
-                ("quest_grip_right", "Grip: pick up folders, poke keys"),
+                ("quest_grip_right", "Grip a student: rip arms, head"),
+                ("", "Fury: punch with a closed fist"),
                 ("", "Hit 5 innocents: you're fired"),
             });
 
@@ -792,12 +794,13 @@ namespace GuessWhoFarted.EditorTools
         static void BuildClassroom(GameObject rigPrefab, GasCloud cloud)
         {
             var scene = NewScene("Classroom");
+            NightClass();
             var env = new GameObject("Environment").transform;
             // Bigger classroom (18 x 15 m): 5 columns x 4 rows of desks, sized for gorillas.
             const float W = 18f, D = 15f, H = 3.8f;
             const float F = D / 2f - 5.5f, L = W / 2f - 7f; // how much further the front wall and the side walls are than before
             var windowZs = new[] { -4.5f, -1.5f, 1.5f, 4.5f };
-            var classLook = new RoomLook { wall = "plastered_wall_04", floor = "laminate_floor_02", ceiling = "ceiling_interior", wallTint = new Color(1f, 0.97f, 0.88f), floorRepeat = 2.2f };
+            var classLook = new RoomLook { wall = "plastered_wall_04", floor = "laminate_floor_02", ceiling = "ceiling_interior", wallTint = new Color(1f, 0.97f, 0.88f), floorRepeat = 2.2f, ceilingTint = new Color(0.2f, 0.2f, 0.26f) }; // night class: dark ceiling
             // The back wall has a big window onto the hallway: students sent out can watch the class.
             var hallWindow = new WallOpening { halfWidth = 1.6f, bottom = 0.9f, top = 2.2f };
             TexturedRoom(env, W, D, H, classLook, windowZs, backOpening: hallWindow);
@@ -885,7 +888,8 @@ namespace GuessWhoFarted.EditorTools
             BuildItemShelf(env, new Vector3(W / 2f - 0.3f, 0f, 5.6f), 0f, 1.5f);
             foreach (float lx in new[] { -4.5f, 0f, 4.5f })
                 foreach (float lz in new[] { -3f, 2.5f })
-                    GlowingLamp(PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 0.8f, lz), 0f, 0.8f, FitAxis.Height, false), 6f);
+                    ClassLamp(GlowingLamp(PHProp("modern_ceiling_lamp_01", env, new Vector3(lx, H - 0.8f, lz), 0f, 0.8f, FitAxis.Height, false), 6f));
+            var balconyBarrier = Balcony(env, W, D, H);
 
             // Hallway behind the back wall: where caught students wait a minute.
             var hallway = new GameObject("Hallway").transform;
@@ -940,6 +944,10 @@ namespace GuessWhoFarted.EditorTools
                 return t;
             }
             gm.hallwaySpot = Spot("Hallway Spot", new Vector3(0f, 0.4f, -D / 2f - 2.3f), 0f);
+            // Once per class the teacher goes into a 30 s fury; the balcony opens only then.
+            var fury = systems.AddComponent<FuryMode>();
+            fury.balconyBarriers = new[] { balconyBarrier };
+            fury.auraMaterial = Mat("FuryAura", new Color(0.75f, 0.2f, 1f, 0.3f), transparent: true, emissive: true);
 
             var botNames = new[] { "Lucy", "Mark", "Sarah", "Hugo", "Nora", "Ike", "Paula", "Danny", "Amy" };
             // Sloths like the player, each with its own fur tint (multiplies the fur texture).

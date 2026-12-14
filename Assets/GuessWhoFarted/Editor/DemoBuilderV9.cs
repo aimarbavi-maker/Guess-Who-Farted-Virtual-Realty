@@ -278,9 +278,9 @@ namespace GuessWhoFarted.EditorTools
         /// Lit bulb under a hanging lamp: always glowing (emissive), and with a real point light that is
         /// switched on by the realistic graphics option.
         /// </summary>
-        static void GlowingLamp(GameObject lamp, float range)
+        static Light GlowingLamp(GameObject lamp, float range)
         {
-            if (lamp == null) return;
+            if (lamp == null) return null;
             var b = WorldBounds(lamp);
             var bulb = Prim(PrimitiveType.Sphere, "Bulb", lamp.transform.parent, Vector3.zero, Vector3.one * 0.12f, Mat("LampBulb", new Color(1f, 0.92f, 0.75f), false, 0.5f, true));
             bulb.transform.position = new Vector3(b.center.x, b.min.y + 0.05f, b.center.z);
@@ -293,6 +293,7 @@ namespace GuessWhoFarted.EditorTools
             light.color = new Color(1f, 0.88f, 0.7f);
             light.shadows = LightShadows.None;
             light.enabled = false; // RealisticGraphics turns these on
+            return light;
         }
 
         /// <summary>

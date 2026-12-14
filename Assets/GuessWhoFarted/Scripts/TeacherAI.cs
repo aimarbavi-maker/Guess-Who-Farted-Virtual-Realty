@@ -70,7 +70,7 @@ namespace GuessWhoFarted
         [Header("Shows what the teacher is doing (optional)")]
         public TMPro.TextMeshPro statusText;
 
-        enum State { Walking, Working, Investigating, Sniffing, Chasing, Swinging }
+        enum State { Walking, Working, Investigating, Sniffing, Chasing, Swinging, Fury }
 
         static readonly int SpeedParam = Animator.StringToHash("Speed");
         static readonly int WorkingParam = Animator.StringToHash("Working");
@@ -83,6 +83,7 @@ namespace GuessWhoFarted
         int routeIndex = -1;
         float stateEndTime;
         float walkSpeed;
+        float nextFuryHit;
         float nextInvestigateTime;
         float noiseConfidence;
         float workRemaining = -1f;
@@ -118,16 +119,30 @@ namespace GuessWhoFarted
             student != null && suspicion.TryGetValue(student, out var v) ? v : 0f;
 
         /// <summary>True while the teacher is hunting someone down (walking to a noise, chasing or swinging).</summary>
-        public bool IsHunting => state == State.Investigating || state == State.Chasing || state == State.Swinging;
+        public bool IsHunting => state == State.Investigating || state == State.Chasing || state == State.Swinging || state == State.Fury;
 
         /// <summary>True while the teacher is busy at a task (board, computer, window).</summary>
         public bool IsBusy => state == State.Working;
 
         public bool IsChasing(StudentIdentity student) =>
-            (state == State.Chasing || state == State.Swinging) && chaseTarget == student;
+            (state == State.Chasing || state == State.Swinging || state == State.Fury) && chaseTarget == student;
 
         void Update()
         {
+            if (FuryMode.Active && state != State.Fury)
+            {
+                PauseWork();
+                state = State.Fury;
+                agent.speed = 3f;
+            }
+            else if (!FuryMode.Active && state == State.Fury)
+            {
+                chaseTarget = null;
+                agent.speed = walkSpeed;
+                state = State.Walking;
+                ResumeRoute();
+            }
+
             if (puppet != null) puppet.working = state == State.Working && Current != null && Current.kind != TeacherTaskKind.Patrol;
             if (animator != null)
             {
@@ -143,6 +158,12 @@ namespace GuessWhoFarted
             }
 
             DecaySuspicion();
+            if (state == State.Fury)
+            {
+                ChaseNearestStudent();
+                ShowStatus();
+                return;
+            }
             if (state != State.Chasing && state != State.Swinging) TryStartChase();
             ShowStatus();
 
@@ -229,6 +250,34 @@ namespace GuessWhoFarted
             Vector3 origin = transform.position + Vector3.up * 1f;
             if (Physics.Raycast(origin, Vector3.down, out var hit, 2.5f, 1 << 0, QueryTriggerInteraction.Ignore))
                 model.position = new Vector3(model.position.x, hit.point.y, model.position.z);
+        }
+
+        void ChaseNearestStudent()
+        {
+            // Knocked-out students stay in the room briefly before IsOut changes.
+            chaseTarget = null;
+            float nearest = float.PositiveInfinity;
+            foreach (var student in StudentIdentity.All)
+            {
+                if (student == null || student.IsOut || student.KnockedOut) continue;
+                if (student.HeadPosition.y - transform.position.y > 1.9f) continue; // up on the balcony: out of reach
+                float distance = FlatDistance(student.HeadPosition);
+                if (distance >= nearest) continue;
+                nearest = distance;
+                chaseTarget = student;
+            }
+            bool inReach = nearest <= hitReach + 0.2f; // seated students are behind their desk and chair
+            if (agent.isOnNavMesh)
+            {
+                agent.isStopped = chaseTarget == null || inReach;
+                if (!agent.isStopped) agent.SetDestination(SampleNear(chaseTarget.HeadPosition));
+            }
+            if (!inReach) return;
+            FaceTowards(chaseTarget.HeadPosition);
+            if (Time.time < nextFuryHit) return;
+            nextFuryHit = Time.time + 6f; // a few knockouts per fury, not the whole class
+            if (puppet != null) puppet.Hit();
+            chaseTarget.KnockOut(chaseTarget.HeadPosition);
         }
 
         void DecaySuspicion()
@@ -331,6 +380,7 @@ namespace GuessWhoFarted
                 case State.Investigating: text = "What was that?!"; break;
                 case State.Sniffing: text = "*sniff sniff*"; break;
                 case State.Chasing:
+                case State.Fury:
                 case State.Swinging: text = chaseTarget != null ? "You, " + chaseTarget.displayName + "!" : "Who was it?!"; break;
                 default: text = ""; break;
             }

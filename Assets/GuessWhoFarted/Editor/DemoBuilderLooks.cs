@@ -331,6 +331,14 @@ namespace GuessWhoFarted.EditorTools
             bank.correct = Sound("Effects/correct.ogg");
             bank.wrong = Sound("Effects/wrong.ogg");
             bank.bell = Sound("Effects/bell.ogg");
+            bank.squishes = new[] { Sound("Fury/oga_squish_02.mp3"), Sound("Fury/oga_squishsplat_impact.mp3"), Sound("Fury/oga_squishpop.mp3") };
+            bank.furyMusic = Sound("Fury/mixkit_epical_drums_01.mp3");
+            // Music is long: stream it instead of keeping ~9 MB decompressed in memory.
+            var music = (AudioImporter)AssetImporter.GetAtPath(SoundsDir + "Fury/mixkit_epical_drums_01.mp3");
+            var ms = music.defaultSampleSettings;
+            ms.loadType = AudioClipLoadType.Streaming;
+            music.defaultSampleSettings = ms;
+            music.SaveAndReimport();
             bank.window = Sound("Effects/window.ogg");
             bank.deskSlap = Sound("Effects/desk_slap.ogg");
             EditorUtility.SetDirty(bank);

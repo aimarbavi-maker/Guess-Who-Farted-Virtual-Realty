@@ -29,3 +29,10 @@ Version 20
 - mixkit_cartoon_fart.mp3: "Cartoon fart sound" from Mixkit (sound effect 3050), Mixkit Sound Effects Free
   License (free to use in projects, including games). https://mixkit.co/free-sound-effects/fart/
   Since version 20 it is the only fart sound (esti asked for a better one than fart_game.wav).
+
+Version 25 (teacher fury, ripping students apart)
+- Fury/mixkit_epical_drums_01.mp3: "Epical Drums 01" by Grigoriy Nuzhny, Mixkit (track 676), Mixkit Stock
+  Music Free License. https://mixkit.co/free-stock-music/mood/tension/  Plays during the teacher's fury.
+- Fury/oga_squish_02.mp3, Fury/oga_squishsplat_impact.mp3, Fury/oga_squishpop.mp3: from "Squish sounds
+  effects" on OpenGameArt, CC0. https://opengameart.org/content/squish-sounds-effects  Green goo when a
+  student loses an arm or the head, and the knockout punch.

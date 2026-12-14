@@ -42,6 +42,45 @@ namespace GuessWhoFarted
             OutChanged?.Invoke(true);
         }
 
+        /// <summary>
+        /// Knocked out for the rest of the class (the furious teacher's punch, or the head ripped off):
+        /// green goo, then a bot leaves the class and the player goes back to the lobby.
+        /// </summary>
+        public void KnockOut(Vector3 hitPoint)
+        {
+            if (knockedOut) return;
+            knockedOut = true;
+            var gm = GameManager.Instance;
+            Popup.Show("KNOCKED OUT!", HeadPosition + Vector3.up * 0.35f, new Color(0.75f, 0.35f, 1f), gm != null ? gm.popupFont : null);
+            if (isPlayer)
+            {
+                Goo.Burst(hitPoint, Vector3.up, 40);
+                Session.LastResult = "KNOCKED OUT!\nThe teacher sent you back to the lobby";
+                Invoke(nameof(BackToLobby), 2f);
+                return;
+            }
+            var dismember = Dismember.For(this);
+            var head = dismember.Rip(Dismember.Part.Head);
+            if (head != null)
+            {
+                var body = head.GetComponent<Rigidbody>();
+                body.linearVelocity = (HeadPosition - hitPoint).normalized * 3f + Vector3.up * 2.5f;
+                body.angularVelocity = Random.insideUnitSphere * 8f;
+            }
+            Invoke(nameof(Leave), 1.5f);
+        }
+
+        bool knockedOut;
+        public bool KnockedOut => knockedOut;
+
+        void Leave()
+        {
+            SendOut(100000f);
+            gameObject.SetActive(false);
+        }
+
+        void BackToLobby() => Session.LoadScene(Session.LobbyScene);
+
         void Update()
         {
             if (wasOut && !IsOut)

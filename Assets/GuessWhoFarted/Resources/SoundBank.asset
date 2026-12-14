@@ -28,3 +28,8 @@ MonoBehaviour:
   bell: {fileID: 8300000, guid: 1f3d3a14e27729e43800eba721efe0e8, type: 3}
   window: {fileID: 8300000, guid: 06f1f4246375f1e42aa9c3204e9aed4d, type: 3}
   deskSlap: {fileID: 8300000, guid: 660d32a38f087f14da88e98fde8e635b, type: 3}
+  squishes:
+  - {fileID: 8300000, guid: 0f24bab7cd1fcdf4ba5ff5f9223b85b5, type: 3}
+  - {fileID: 8300000, guid: 6e226890cde48b647bc16d9bdaae2503, type: 3}
+  - {fileID: 8300000, guid: 233b6243c4033414f9b89edb61d9e9b2, type: 3}
+  furyMusic: {fileID: 8300000, guid: 3e3d8cf6109aadc478babe292c1e8331, type: 3}

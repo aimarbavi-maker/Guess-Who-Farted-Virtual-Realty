@@ -119,6 +119,14 @@ namespace GuessWhoFarted
             if (cloud && gasCloudPrefab != null) Instantiate(gasCloudPrefab, position, Quaternion.identity);
         }
 
+        /// <summary>The other player's furious teacher punched this player's sloth.</summary>
+        [Rpc(SendTo.Owner)]
+        public void KnockOutRpc()
+        {
+            var me = rig != null ? rig.GetComponent<StudentIdentity>() : null;
+            if (me != null && me.enabled) me.KnockOut(me.HeadPosition);
+        }
+
         /// <summary>The other player's teacher ruler hit this player's sloth.</summary>
         [Rpc(SendTo.Owner)]
         public void HitRpc()

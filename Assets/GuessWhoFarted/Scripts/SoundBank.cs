@@ -19,6 +19,8 @@ namespace GuessWhoFarted
         public AudioClip bell;
         public AudioClip window;
         public AudioClip deskSlap;
+        public AudioClip[] squishes;
+        public AudioClip furyMusic;
     }
 
     /// <summary>Plays 3D one-shot sounds from the <see cref="SoundBank"/>.</summary>
@@ -38,6 +40,8 @@ namespace GuessWhoFarted
         public static AudioClip Correct => Bank != null ? Bank.correct : null;
         public static AudioClip Wrong => Bank != null ? Bank.wrong : null;
         public static AudioClip Bell => Bank != null ? Bank.bell : null;
+        public static AudioClip Squish => Bank != null ? Pick(Bank.squishes) : null;
+        public static AudioClip FuryMusic => Bank != null ? Bank.furyMusic : null;
         public static AudioClip Window => Bank != null ? Bank.window : null;
 
         /// <summary>Plays a clip at a point in the world, with a little random pitch.</summary>
