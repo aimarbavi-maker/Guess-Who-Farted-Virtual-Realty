@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEditor;
 using UnityEngine;
 
@@ -217,6 +218,17 @@ namespace GuessWhoFarted.EditorTools
             PlaceModel("Assets/ThirdParty/PolyPizza/WallClock.fbx", root, new Vector3(-W / 2f + 0.05f, 3.4f, -7f), 90f, 0.6f, FitAxis.Width, false);
             foreach (var p in new[] { new Vector3(-AtriumX + 0.9f, 0f, -AtriumZ + 0.9f), new Vector3(AtriumX - 0.9f, 0f, -AtriumZ + 0.9f), new Vector3(-AtriumX + 0.9f, 0f, AtriumZ - 3.4f), new Vector3(AtriumX - 0.9f, 0f, AtriumZ - 3.4f) })
                 L2Prop("fiddleleaf_google", root, p, 0f, 2.2f);
+            // A floor guide by the entrance: what is on each floor.
+            var guide = Sign(root, "Floor Guide", new Vector3(-10.5f, 2.4f, D / 2f - 0.06f), 0f);
+            Panel(guide, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(3.4f, 2.6f), PanelSprite, PanelColor, 0.2f);
+            PanelText("Title", guide, new Vector3(0f, 1f, 0f), "FLOOR GUIDE", 2.6f, new Vector2(3.2f, 0.45f)).color = new Color(1f, 0.85f, 0.25f);
+            PanelText("Floors", guide, new Vector3(0f, -0.2f, 0f),
+                "<color=#FFFFFF>ROOFTOP</color>  garden\n" +
+                "<color=#FF9955>2nd  GYM</color>  basketball, glass bridge,\ntargets, climbing wall\n" +
+                "<color=#77DD77>1st  RECESS</color>  playground,\nred light green light\n" +
+                "<color=#66AAFF>HALL</color>  start, wardrobe, courses",
+                1.45f, new Vector2(3.2f, 1.9f));
+
             // School posters.
             FloorSign(root, "NO FARTING IN CLASS!", new Vector3(W / 2f - 0.06f, 2.7f, -9.5f), new Color(1f, 0.45f, 0.4f), 90f);
             FloorSign(root, "WASH YOUR HANDS", new Vector3(4f, 2.7f, -D / 2f + 0.06f), new Color(0.45f, 0.8f, 1f), 180f);
@@ -271,6 +283,7 @@ namespace GuessWhoFarted.EditorTools
                 PlaceModel("Assets/ThirdParty/PolyPizza/School/tree_q.fbx", root, new Vector3(x, y + 0.6f, 14f), 0f, 3.2f, FitAxis.Height, false);
                 L2Prop("bench_quaternius", root, new Vector3(x + 2.4f, y, 14f), 90f, 1.6f, FitAxis.Width);
             }
+            RedLightRoom(root);
             Model("trashcan", root, new Vector3(-12f, y, 18.5f), 0f, 0.7f);
             Model("trashcan", root, new Vector3(12f, y, 18.5f), 0f, 0.7f);
             return play;
@@ -311,9 +324,8 @@ namespace GuessWhoFarted.EditorTools
             L2Prop("vending_toastie", root, new Vector3(-20f, y, D / 2f - 0.6f), 180f, 1.9f);
             L2Prop("vending_toastie", root, new Vector3(-18.4f, y, D / 2f - 0.6f), 180f, 1.9f);
             Model("loungeSofa", root, new Vector3(-12f, y, 16f), 180f, 0.9f);
-            Model("loungeSofa", root, new Vector3(14f, y, 16f), 180f, 0.9f);
+            TargetRoom(root);
             L2Prop("houseplant_quaternius", root, new Vector3(-15f, y, D / 2f - 0.8f), 0f, 0.9f);
-            L2Prop("houseplant_quaternius", root, new Vector3(16.5f, y, D / 2f - 0.8f), 0f, 0.9f);
             return top;
         }
 
@@ -338,6 +350,124 @@ namespace GuessWhoFarted.EditorTools
         }
 
         // ---------- the minigames ----------
+
+        /// <summary>A throwing range in the front right of the 2nd floor: press START, hit the targets that pop up with the balls.</summary>
+        static void TargetRoom(Transform root)
+        {
+            float y = Floor2, top = Roof - 0.32f, x0 = 4f, x1 = LobbyW / 2f - 4f, z0 = 10.5f, z1 = LobbyD / 2f;
+            var room = new GameObject("Target Room").transform;
+            room.SetParent(root, false);
+            RoomWall(room, true, z0, x0, x1, y, top, (x0 + 2f, 2f, 2.5f));
+            RoomWall(room, false, x0, z0, z1, y, top);
+            RoomWall(room, false, x1, z0, z1, y, top);
+            FloorSign(room, "TARGETS", new Vector3(x0 + 2f, y + 3.1f, z0 - 0.16f), new Color(1f, 0.85f, 0.25f));
+            // A counter to throw from, with the balls and the START button on it.
+            var wood = Mat("RackWood", new Color(0.5f, 0.32f, 0.18f));
+            float counterZ = 12.6f, cx = (x0 + x1) / 2f;
+            Prim(PrimitiveType.Cube, "Counter", room, new Vector3(cx, y + 0.35f, counterZ), new Vector3(10f, 0.7f, 0.5f), wood);
+            var balls = new Rigidbody[5];
+            for (int i = 0; i < balls.Length; i++)
+            {
+                var pos = new Vector3(cx - 3f + i * 0.6f, y + 0.72f, counterZ);
+                var ball = L2Prop("basketball_toastie", room, pos, 0f, 0.22f, FitAxis.Width, false);
+                ball.name = "Target Ball " + (i + 1);
+                GameObjectUtility.SetStaticEditorFlags(ball, 0);
+                Paint(ball, Mat("DodgeBall", new Color(0.95f, 0.3f, 0.3f)));
+                var sphere = ball.AddComponent<SphereCollider>();
+                sphere.radius = 0.11f / ball.transform.lossyScale.x;
+                sphere.center = ball.transform.InverseTransformPoint(pos + Vector3.up * 0.11f);
+                balls[i] = MakeGrabbable(ball, false).GetComponent<Rigidbody>();
+                balls[i].mass = 0.4f;
+                balls[i].collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            }
+            var start = new GameObject("Targets Start");
+            start.transform.SetParent(room, false);
+            start.transform.position = new Vector3(cx + 2.5f, y + 0.73f, counterZ);
+            start.transform.localScale = new Vector3(0.36f, 0.06f, 0.2f);
+            var button = PokeButton(start);
+            button.touchMargin = 0.05f;
+            var startVisual = Sign(room, "Targets Start Visual", new Vector3(cx + 2.5f, y + 0.706f, counterZ), 0f);
+            startVisual.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Panel(startVisual, "Button", Vector3.zero, new Vector2(0.4f, 0.22f), ButtonSprite("green"), Color.white, 0.05f, 1);
+            PanelText("Label", startVisual, new Vector3(0f, 0.008f, -0.004f), "START", 0.9f, new Vector2(0.38f, 0.2f)).textWrappingMode = TextWrappingModes.NoWrap;
+            button.pressVisual = startVisual;
+
+            // Six targets on posts at the far end (a red and white disc facing the counter); they fold down backwards.
+            var red = Mat("TargetRed", new Color(0.9f, 0.2f, 0.2f));
+            var white = Mat("CourtLine", new Color(0.95f, 0.95f, 0.9f));
+            var post = Mat("BridgeSteel", new Color(0.3f, 0.32f, 0.36f), smoothness: 0.7f);
+            var targets = new Transform[6];
+            for (int i = 0; i < targets.Length; i++)
+            {
+                var t = new GameObject("Target " + (i + 1)).transform;
+                t.SetParent(room, false);
+                t.position = new Vector3(x0 + 1.8f + i * (x1 - x0 - 3.6f) / (targets.Length - 1), y, 18.2f + (i % 2) * 0.8f);
+                float h = 0.9f + (i % 3) * 0.45f;
+                NoCollider(Prim(PrimitiveType.Cylinder, "Post", t, Vector3.up * h / 2f, new Vector3(0.06f, h / 2f, 0.06f), post));
+                var disc = Prim(PrimitiveType.Cylinder, "Disc", t, Vector3.up * (h + 0.3f), new Vector3(0.6f, 0.02f, 0.6f), red);
+                disc.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                Object.DestroyImmediate(disc.GetComponent<Collider>());
+                disc.AddComponent<BoxCollider>().size = new Vector3(1f, 5f, 1f); // 10 cm thick, so fast balls don't pass through
+                var ring = Prim(PrimitiveType.Cylinder, "Bullseye", t, new Vector3(0f, h + 0.3f, -0.025f), new Vector3(0.3f, 0.005f, 0.3f), white);
+                ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                NoCollider(ring);
+                GameObjectUtility.SetStaticEditorFlags(t.gameObject, 0);
+                foreach (Transform c in t) GameObjectUtility.SetStaticEditorFlags(c.gameObject, 0);
+                targets[i] = t;
+            }
+            var range = room.gameObject.AddComponent<TargetRange>();
+            range.targets = targets;
+            range.balls = balls;
+            range.startButton = button;
+            var sign = Sign(room, "Targets Score", new Vector3(cx, y + 3.4f, z1 - 0.06f), 0f);
+            Panel(sign, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(3.6f, 1.1f), PanelSprite, PanelColor, 0.2f);
+            range.scoreText = PanelText("Score", sign, Vector3.zero, "Press START", 2.6f, new Vector2(3.4f, 1f));
+        }
+
+        /// <summary>"Red light, green light" in the left wing of the 1st floor: run to the giant sloth while it looks away, freeze when it turns.</summary>
+        static void RedLightRoom(Transform root)
+        {
+            float y = Floor1, top = Floor2 - 0.32f, x0 = -LobbyW / 2f, x1 = -AtriumX - 0.25f;
+            var room = new GameObject("Red Light Room").transform;
+            room.SetParent(root, false);
+            RoomWall(room, true, AtriumZ, x0, x1, y, top, (-12f, 2f, 2.5f));
+            RoomWall(room, true, -AtriumZ, x0, x1, y, top);
+            RoomWall(room, false, -AtriumX - 0.15f, -AtriumZ, AtriumZ, y, top);
+            FloorSign(room, "RED LIGHT, GREEN LIGHT", new Vector3(-AtriumX + 0.06f, y + 2.6f, 0f), new Color(1f, 0.45f, 0.4f), -90f);
+            FloorSign(room, "RED LIGHT, GREEN LIGHT", new Vector3(-12f, y + 3.1f, AtriumZ + 0.16f), new Color(1f, 0.45f, 0.4f), 180f);
+            // Start and finish lines painted on the floor.
+            NoCollider(Prim(PrimitiveType.Cube, "Start Line", room, new Vector3(-12.5f, y + 0.006f, 0f), new Vector3(0.15f, 0.01f, 2f * AtriumZ - 0.4f), Mat("CourtLine", new Color(0.95f, 0.95f, 0.9f))));
+            NoCollider(Prim(PrimitiveType.Cube, "Finish Line", room, new Vector3(-20.5f, y + 0.006f, 0f), new Vector3(0.15f, 0.01f, 2f * AtriumZ - 0.4f), Mat("HoldRed", new Color(0.9f, 0.25f, 0.2f))));
+
+            // The "doll": a giant sloth on a stage at the end; yaw 0 looks at the wall, 180 at the players.
+            var stage = new Vector3(-22.6f, y, 0f);
+            Prim(PrimitiveType.Cylinder, "Doll Stage", room, stage + Vector3.up * 0.15f, new Vector3(2f, 0.15f, 2f), Mat("Bleacher", new Color(0.3f, 0.45f, 0.85f)));
+            var pivot = new GameObject("Doll Base").transform;
+            pivot.SetParent(room, false);
+            pivot.SetPositionAndRotation(stage + Vector3.up * 0.3f, Quaternion.Euler(0f, -90f, 0f));
+            var doll = new GameObject("Doll").transform;
+            doll.SetParent(pivot, false);
+            var sloth = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/GuessWhoFarted/Models/Sloth/Sloth.prefab"), doll);
+            var b = WorldBounds(sloth);
+            sloth.transform.localScale *= 3f / b.size.y;
+            b = WorldBounds(sloth);
+            sloth.transform.position += new Vector3(pivot.position.x - b.center.x, pivot.position.y - b.min.y, pivot.position.z - b.center.z);
+            var lamp = Prim(PrimitiveType.Sphere, "Light Lamp", room, new Vector3(-23.6f, y + 3.6f, 0f), Vector3.one * 0.5f, Mat("LampGreen", new Color(0.3f, 1f, 0.4f), emissive: true));
+            NoCollider(lamp);
+
+            var game = room.gameObject.AddComponent<RedLightGreenLight>();
+            game.doll = doll;
+            game.lamp = lamp.GetComponent<Renderer>();
+            var start = new GameObject("Red Light Start").transform;
+            start.SetParent(room, false);
+            start.SetPositionAndRotation(new Vector3(-11.3f, y, 3.5f), Quaternion.Euler(0f, -90f, 0f));
+            game.startSpot = start;
+            game.playZone = new Bounds(new Vector3((x0 - 12.5f) / 2f, y + 1.5f, 0f), new Vector3(-12.5f - x0, 3f, 2f * AtriumZ)); // starts when you cross the start line
+            game.finishZone = new Bounds(new Vector3(-22.25f, y + 1.5f, 0f), new Vector3(3.5f, 3f, 2f * AtriumZ));
+            var sign = Sign(room, "Red Light Sign", new Vector3(-17f, y + 3.2f, -AtriumZ + 0.16f), 180f);
+            Panel(sign, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(4.4f, 1.2f), PanelSprite, PanelColor, 0.2f);
+            game.statusText = PanelText("Status", sign, Vector3.zero, "Step in to play", 3f, new Vector2(4.2f, 1.1f));
+        }
 
         /// <summary>A wall along X (at z = <paramref name="at"/>) or along Z (at x), from..to, y0..y1, with doors (centre, width, height).</summary>
         static void RoomWall(Transform root, bool alongX, float at, float from, float to, float y0, float y1, params (float c, float w, float h)[] doors)
@@ -477,6 +607,7 @@ namespace GuessWhoFarted.EditorTools
                 sphere.material = new PhysicsMaterial("BallBounce") { bounciness = 0.75f, bounceCombine = PhysicsMaterialCombine.Maximum, dynamicFriction = 0.5f };
                 balls[i] = MakeGrabbable(ball, false).GetComponent<Rigidbody>();
                 balls[i].mass = 0.6f;
+                balls[i].collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             }
             hoopGame.balls = balls;
         }
