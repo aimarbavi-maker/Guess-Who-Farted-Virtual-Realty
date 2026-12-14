@@ -36,3 +36,7 @@ Version 25 (teacher fury, ripping students apart)
 - Fury/oga_squish_02.mp3, Fury/oga_squishsplat_impact.mp3, Fury/oga_squishpop.mp3: from "Squish sounds
   effects" on OpenGameArt, CC0. https://opengameart.org/content/squish-sounds-effects  Green goo when a
   student loses an arm or the head, and the knockout punch.
+
+Version 26
+- The golden crown unlocked by the 5 lobby secrets reuses "Crown" from Poly Pizza (see
+  Assets/ThirdParty/PolyPizza/CREDITS.txt), recoloured gold.

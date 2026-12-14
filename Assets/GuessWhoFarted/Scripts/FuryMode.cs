@@ -4,14 +4,15 @@ using UnityEngine.Rendering;
 namespace GuessWhoFarted
 {
     /// <summary>
-    /// Once per class, at a random moment, the teacher goes into a 30 s fury: a flickering purple aura, tense drums,
+    /// Once per class, when the gas reaches 70%, the teacher goes into a 30 s fury: a flickering purple aura, tense drums,
     /// the balcony force field switches off, and a fast closed-fist punch (grip + trigger) knocks a student out.
     /// The bot teacher chases the nearest student instead (see TeacherAI). Written with ChatGPT's help.
     /// </summary>
     public class FuryMode : MonoBehaviour
     {
         public float duration = 30f;
-        public Vector2 startBetween = new Vector2(60f, 150f);
+        [Tooltip("The fury starts when the gas on the board reaches this percent (esti: 70% or more).")]
+        public float startAtGas = 70f;
         public AudioClip music;
         public GameObject[] balconyBarriers;
         [Tooltip("Transparent glowing material for the aura (made by the scene builder so its shader is in the build).")]
@@ -24,7 +25,6 @@ namespace GuessWhoFarted
 
         static readonly Color Purple = new Color(0.75f, 0.2f, 1f);
         readonly Collider[] hits = new Collider[32];
-        float startAt;
         bool started;
         AudioSource loop;
         Transform teacher;
@@ -41,7 +41,6 @@ namespace GuessWhoFarted
             SetBarriers(true);
         }
 
-        void Start() => startAt = Random.Range(startBetween.x, startBetween.y);
 
         void OnDisable()
         {
@@ -67,7 +66,7 @@ namespace GuessWhoFarted
                 TimeLeft -= Time.deltaTime;
                 if (!playing || TimeLeft <= 0f) EndFury();
             }
-            else if (!started && playing && gm.matchDuration - gm.TimeLeft >= startAt)
+            else if (!started && playing && gm.Methane >= startAtGas)
             {
                 StartFury(gm);
             }

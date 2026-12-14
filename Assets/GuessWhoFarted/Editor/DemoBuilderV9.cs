@@ -162,6 +162,7 @@ namespace GuessWhoFarted.EditorTools
 
             // Obstacle courses on the right half.
             ObstacleCourses(env, new[] { 4.5f, 9.5f, 14.5f }, 3f, backZ + 1.5f);
+            LobbySecrets(env);
         }
 
         // ---------- lobby camera (v9) ----------

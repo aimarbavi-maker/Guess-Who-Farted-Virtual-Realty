@@ -47,6 +47,21 @@ namespace GuessWhoFarted.EditorTools
             }
 
             model.transform.localScale = Vector3.one * scale;
+
+            // Golden crown ("Crown" from Poly Pizza, see its CREDITS), unlocked by the 5 lobby secrets.
+            var headR = model.transform.Find("SlothHead").GetComponent<Renderer>();
+            var headTop = headR.bounds;
+            var crown = PlaceModel("Assets/ThirdParty/PolyPizza/Cosmetics/crown.fbx", root.transform,
+                new Vector3(headTop.center.x, headTop.max.y - 0.07f, headTop.center.z), 0f, 0.16f, FitAxis.Width, false);
+            if (crown != null)
+            {
+                crown.name = "Golden Crown";
+                foreach (var r in crown.GetComponentsInChildren<Renderer>()) r.sharedMaterial = Mat("Gold", new Color(1f, 0.72f, 0.15f), smoothness: 0.8f, emissive: false);
+                crown.transform.SetParent(body.headBone, true);
+                SetLayerRecursive(crown, PlayerHeadLayer);
+                crown.SetActive(false);
+                root.AddComponent<GoldenCrown>().crown = crown;
+            }
             return root;
         }
 
