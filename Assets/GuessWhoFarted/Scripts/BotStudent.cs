@@ -85,7 +85,13 @@ namespace GuessWhoFarted
             CancelInvoke(nameof(Cough));
             CancelClassCough();
             panicAt = Time.time + Random.Range(0f, 0.6f);
+            if (Random.value < 0.6f) Invoke(nameof(Scream), panicAt - Time.time);
             gestureEnd = Mathf.Min(gestureEnd, panicAt + 0.25f);
+        }
+
+        void Scream()
+        {
+            if (FuryMode.Active && !Identity.IsOut) Sfx.PlayAt(Sfx.Scream, Identity.HeadPosition, 0.7f, 0.2f);
         }
 
         void CancelClassCough()

@@ -40,3 +40,8 @@ Version 25 (teacher fury, ripping students apart)
 Version 26
 - The golden crown unlocked by the 5 lobby secrets reuses "Crown" from Poly Pizza (see
   Assets/ThirdParty/PolyPizza/CREDITS.txt), recoloured gold.
+- Fury/oga_aw01.ogg, oga_aw03.ogg, oga_aw05.ogg: "aww scream" by bluszcz, OpenGameArt, CC-BY 3.0.
+  https://opengameart.org/content/aww-scream
+- Fury/oga_wscream_2.ogg: "Girly Scream" by Ferk, OpenGameArt, CC-BY 3.0.
+  https://opengameart.org/content/girly-scream
+  Students scream when the teacher's fury starts (v28).

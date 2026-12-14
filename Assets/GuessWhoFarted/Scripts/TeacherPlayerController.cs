@@ -42,6 +42,7 @@ namespace GuessWhoFarted
             public Dismember.Part part;
             public Vector3 start, last, velocity;
             public Transform piece;
+            public StudentIdentity owner;
             public bool down;
         }
         readonly HandGrab leftGrab = new HandGrab(), rightGrab = new HandGrab();
@@ -122,6 +123,7 @@ namespace GuessWhoFarted
                 g.piece.SetParent(null, true);
                 var body = g.piece.GetComponent<Rigidbody>();
                 if (body != null) { body.isKinematic = false; body.linearVelocity = g.velocity; } // thrown
+                g.piece.gameObject.AddComponent<ThrownLimb>().owner = g.owner;
                 g.piece = null;
                 return;
             }
@@ -147,6 +149,7 @@ namespace GuessWhoFarted
             pieceBody.isKinematic = true;
             piece.transform.SetParent(hand.wrist, true);
             g.piece = piece.transform;
+            g.owner = student;
             // Outside the fury it counts like a ruler hit (guilty or innocent); a head off knocks them out.
             if (!FuryMode.Active) gm.TeacherHit(student);
             if (g.part == Dismember.Part.Head) student.KnockOut(p);

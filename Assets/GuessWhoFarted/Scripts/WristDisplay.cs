@@ -51,6 +51,13 @@ namespace GuessWhoFarted
             sb.Append("<size=175%><b>").Append(seconds / 60).Append(':').Append((seconds % 60).ToString("00")).Append("</b></size>\n");
             sb.Append("GAS <color=#").Append(ColorUtility.ToHtmlStringRGB(BoardDisplay.GasColor(gm.Methane)))
               .Append('>').Append(Mathf.FloorToInt(gm.Methane)).Append("%</color>\n");
+            if (FuryMode.Active && FuryMode.Instance != null)
+            {
+                sb.Append("<color=#C070FF><b>").Append(Session.Role == PlayerRole.Student ? "RUN UP!" : "FURY!").Append("</b>\n")
+                  .Append(Mathf.CeilToInt(FuryMode.Instance.TimeLeft)).Append("s</color>");
+                text.SetText(sb);
+                return;
+            }
             if (Session.Role == PlayerRole.Student)
             {
                 if (fartController != null && fartController.BonusUntil > Time.time)

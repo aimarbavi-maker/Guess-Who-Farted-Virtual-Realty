@@ -297,7 +297,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7994725268813118688}
+  - {fileID: 1162179036469807779}
   m_Father: {fileID: 4755881453625477385}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5837268072924121482
@@ -625,7 +625,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 866011804
+  GlobalObjectIdHash: 3396273625
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -976,7 +976,7 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 7624432784070888834, guid: f664877d3a0ee2c4bb3e0bb5a631cfc0, type: 3}
   m_PrefabInstance: {fileID: 1298867880646212235}
   m_PrefabAsset: {fileID: 0}
---- !u!1001 &7599896094235728651
+--- !u!1001 &1705275259999825224
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -1053,8 +1053,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 3cfa6ce2ccf575643b746d0824bb2a14, type: 3}
---- !u!4 &7994725268813118688 stripped
+--- !u!4 &1162179036469807779 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 3cfa6ce2ccf575643b746d0824bb2a14, type: 3}
-  m_PrefabInstance: {fileID: 7599896094235728651}
+  m_PrefabInstance: {fileID: 1705275259999825224}
   m_PrefabAsset: {fileID: 0}
