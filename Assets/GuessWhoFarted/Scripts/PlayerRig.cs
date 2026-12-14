@@ -74,8 +74,15 @@ namespace GuessWhoFarted
         {
             body.linearVelocity = Vector3.zero;
             transform.SetPositionAndRotation(spot.position, spot.rotation);
-            body.position = spot.position;
+            body.position = spot.position; // the Rigidbody would put the rig back where it was
+            body.rotation = spot.rotation;
+            Physics.SyncTransforms();
+            // The hands start again where the controllers are, not dragged across the room from the old spot.
+            locomotion.leftHandFollower.position = locomotion.leftHandTransform.position;
+            locomotion.rightHandFollower.position = locomotion.rightHandTransform.position;
             locomotion.InitializeValues();
+            var desktop = GetComponent<DesktopPlayer>();
+            if (desktop != null) desktop.FaceYaw(spot.eulerAngles.y);
         }
 
         void Update()

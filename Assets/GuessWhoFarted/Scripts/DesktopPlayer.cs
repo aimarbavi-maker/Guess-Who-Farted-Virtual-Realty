@@ -26,6 +26,9 @@ namespace GuessWhoFarted
         TeacherPlayerController teacher;
         float yaw, pitch, swingStart = -10f;
 
+        /// <summary>After a teleport: look the way the spot faces (the mouse look keeps its own angle).</summary>
+        public void FaceYaw(float newYaw) { yaw = newYaw; pitch = 0f; }
+
         void Start()
         {
             Active = !UnityEngine.XR.XRSettings.isDeviceActive && !Application.isMobilePlatform;

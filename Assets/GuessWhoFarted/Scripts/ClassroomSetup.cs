@@ -18,13 +18,14 @@ namespace GuessWhoFarted
             if (player == null) return;
 
             Transform spawn = teacher ? teacherSpawn : studentSpawn;
+            var rig = player.GetComponent<PlayerRig>();
             if (spawn != null)
             {
-                player.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
-                player.InitializeValues();
+                // Through the Rigidbody too: setting only the transform left the teacher at the student's seat.
+                if (rig != null) rig.Teleport(spawn);
+                else { player.transform.SetPositionAndRotation(spawn.position, spawn.rotation); player.InitializeValues(); }
             }
 
-            var rig = player.GetComponent<PlayerRig>();
             if (rig != null) rig.ApplyRole(Session.Role);
         }
     }

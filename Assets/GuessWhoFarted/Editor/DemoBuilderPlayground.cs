@@ -64,7 +64,7 @@ namespace GuessWhoFarted.EditorTools
                     case 0: // easy
                         FoamBlock(l, "Hurdle", P(0f, 2.5f), new Vector3(w, 0.3f, 0.25f), 4);
                         for (int i = 0; i < 4; i++) // slalom
-                            FoamBlock(l, "Slalom Pillar", P(i % 2 == 0 ? -0.6f : 0.6f, 4.5f + i * 1.5f), new Vector3(0.4f, 1.4f, 0.4f), 5);
+                            FoamBlock(l, "Slalom Pillar", P(i % 2 == 0 ? -0.45f : 0.45f, 4.5f + i * 1.5f), new Vector3(1.1f, 1.4f, 0.4f), 5); // each one blocks the middle: weave left and right
                         FoamBlock(l, "Step Up", P(0f, 10.6f), new Vector3(w, 0.3f, 0.8f), 2);
                         FoamBlock(l, "Platform", P(0f, 12f), new Vector3(w, 0.6f, 2f), 4);
                         FoamBlock(l, "Step Down", P(0f, 13.4f), new Vector3(w, 0.3f, 0.8f), 2);

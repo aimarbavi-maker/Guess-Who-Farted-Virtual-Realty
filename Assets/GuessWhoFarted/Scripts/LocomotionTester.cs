@@ -22,6 +22,10 @@ namespace GuessWhoFarted
         Rigidbody body;
         Transform cam, left, right;
 
+        /// <summary>Optional: run on the real level from here (feet on the floor), facing this way.</summary>
+        public static Vector3? StartAt;
+        public static float StartYaw;
+
         public static void Begin(Mode mode, float seconds = 4f, float frequency = 2f, float stroke = 0.35f)
         {
             var player = FindAnyObjectByType<GorillaLocomotion.Player>(FindObjectsInactive.Include);
@@ -53,11 +57,11 @@ namespace GuessWhoFarted
                 floor.transform.position = new Vector3(0f, -100.5f, 0f);
                 floor.transform.localScale = new Vector3(400f, 1f, 400f);
             }
-            float floorY = -100f;
+            float floorY = StartAt.HasValue ? StartAt.Value.y : -100f;
 
             player.enabled = false;
             body.linearVelocity = Vector3.zero;
-            transform.SetPositionAndRotation(new Vector3(0f, floorY, 0f), Quaternion.identity);
+            transform.SetPositionAndRotation(StartAt ?? new Vector3(0f, floorY, 0f), Quaternion.Euler(0f, StartAt.HasValue ? StartYaw : 0f, 0f));
             cam.localPosition = new Vector3(0f, HeadHeight, 0f);
             var bodyCollider = player.bodyCollider.transform;
             if (bodyCollider.parent != cam) { bodyCollider.SetParent(cam, false); bodyCollider.localPosition = DesktopPlayer.BodyOffset; }
@@ -101,6 +105,7 @@ namespace GuessWhoFarted
             for (float t = 0f; t < 1.5f; t += Time.deltaTime) { Pose(t, Mode.Idle, frequency, stroke); yield return null; }
             Vector3 coast = transform.position - coastStart; coast.y = 0f;
             sb.AppendFormat("slide after stopping {0:F2} m; ", coast.magnitude);
+            sb.AppendFormat("ended at {0}; ", transform.position.ToString("F1"));
             sb.AppendFormat("{0}: avg speed {1:F2} m/s, top speed {2:F2}, highest {3:F2} m above rest, touches {4}",
                 mode, moved.magnitude / seconds, maxSpeed, maxUp, touches);
             Report = sb.ToString();
