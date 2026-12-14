@@ -44,7 +44,16 @@
 - Taquilla (Locker) en el menú de pruebas: 10 sombreros, 3 gafas y 4 mochilas de Poly Pizza (`PlayerCosmetics`, se guarda en PlayerPrefs). Créditos en `Assets/ThirdParty/PolyPizza/CREDITS.txt`.
 - APK: `Builds/GuessWhoFarted-demo5.apk`. Instalar con el adb de Unity: `adb install -r`.
 
+## Estado actual (versión 24, 14-12-2026)
+Las versiones 6 a 24 están en el historial de git (cada commit "Demo vN" dice qué cambió). Lo principal:
+- Jugador: perezoso (`Models/Sloth`), sin piernas, con movimiento GorillaLocomotion (`ThirdParty/GorillaLocomotion`, original con pocos cambios anotados en su README). Ojos a 0,5 m del suelo (v20).
+- `LocomotionTester` (modo Play, sin gafas) mueve los mandos simulados: quieto, toque, andar, correr, saltar. Mide velocidad, bote y deslizamiento; con `StartAt`/`StartYaw` corre por el nivel de verdad (así se probaron los caminos del lobby).
+- Lobby 36 x 34 m: zona de juegos a la izquierda, tres caminos de obstáculos con cronómetro y récord (`CourseTimer`, `CourseGate`) a la derecha. Solo se entra a clase tocando START; online, el START de uno lleva a los dos.
+- Clase: alumnos y profe perezosos con IK (`SlothPuppet`), ataques de tos para disimular pedos y reacciones de los alumnos (`ClassroomReactions`, hecho en la sesión de ChatGPT), profe jugador con regla, olfatear mirando de cerca y aviso de ruidos (`NoiseIndicator`: altavoz y flecha).
+- Online para 2 en la misma Wi-Fi (Netcode for GameObjects 2.11): el juego de PC (`Guess Who Farted > Build PC`) hace de anfitrión y las gafas lo buscan solas.
+- Vibración de mandos en `Haptics`.
+- El juego de PC se copia entero (con todas las .dll) a `E:\Descargas\GuessWhoFarted`.
+
 ## Falta
-- Probar la segunda versión con las gafas (FPS, botones, carpeta y teclado, regla).
+- Probar en las gafas las versiones 20 a 24 (cuerpo más corto, flecha del profe, caminos, vibración, START compartido).
 - Ajustar el equilibrio de la partida tras probarla.
-- Subir el proyecto a GitHub, solo cuando esti diga que sí.
