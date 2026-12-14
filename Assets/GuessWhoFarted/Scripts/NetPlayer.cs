@@ -40,6 +40,19 @@ namespace GuessWhoFarted
             if (local != null && local.IsSpawned) local.SoundRpc((int)sound, position, cloud);
         }
 
+        /// <summary>Online: pressing START in the lobby takes the other player to class too.</summary>
+        public static void ShareStartClass()
+        {
+            if (local != null && local.IsSpawned) local.StartClassRpc();
+        }
+
+        [Rpc(SendTo.NotMe)]
+        void StartClassRpc()
+        {
+            var lobby = FindAnyObjectByType<LobbyStart>();
+            if (lobby != null) lobby.StartClass(false);
+        }
+
         public override void OnNetworkSpawn()
         {
             DontDestroyOnLoad(gameObject); // each player changes scene on their own
