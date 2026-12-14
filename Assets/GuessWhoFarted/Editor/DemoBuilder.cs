@@ -831,6 +831,10 @@ namespace GuessWhoFarted.EditorTools
             Panel(env, "GasBarTrack", new Vector3(1.1f, 1.62f, boardZ - 0.01f), new Vector2(2.1f, 0.24f), PanelSprite, new Color(0.05f, 0.08f, 0.06f, 0.85f), 0.1f);
             board.gasBarFill = Panel(env, "GasBarFill", new Vector3(1.1f, 1.62f, boardZ - 0.015f), new Vector2(2f, 0.16f), PanelSprite, new Color(0.45f, 0.85f, 0.25f), 0.07f, 1);
             board.gasBarWidth = 2f;
+            // The teacher's fury starts at 70% gas: a purple mark on the bar shows where.
+            Panel(env, "FuryMark", new Vector3(1.1f - 1f + 2f * 0.7f, 1.62f, boardZ - 0.02f), new Vector2(0.05f, 0.32f), PanelSprite, new Color(0.75f, 0.3f, 1f), 0.02f, 2);
+            var furyLabel = Text("FuryMarkLabel", env, new Vector3(1.5f, 1.4f, boardZ - 0.04f), "FURY", 1.1f, new Vector2(0.6f, 0.2f));
+            furyLabel.color = new Color(0.8f, 0.5f, 1f);
             // Wall clock: "Clock" by jeremy (poly.pizza, CC-BY 3.0)
             Prop("WallClock", env, new Vector3(3.35f, 2.35f, D / 2f - 0.05f), BoardYaw, 0.5f, FitAxis.Height, false);
             Prop("Corkboard", env, new Vector3(-W / 2f + 0.06f, 1.2f, -0.8f), BoardYaw + 90f, 1.1f, FitAxis.Height, false);

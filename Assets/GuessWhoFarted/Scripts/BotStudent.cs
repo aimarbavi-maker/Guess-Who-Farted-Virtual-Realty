@@ -56,6 +56,7 @@ namespace GuessWhoFarted
         float lookYaw, lookPitch;
         Quaternion headRest;
         float committedUntil;
+        float panicAt, panic, cower;
 
         void Awake()
         {
@@ -66,6 +67,32 @@ namespace GuessWhoFarted
             seatRotation = transform.rotation;
             if (headBone == null) headBone = FindDeep(transform, "Head");
             if (Identity.head == null && headBone != null) Identity.head = headBone;
+        }
+
+        void OnEnable()
+        {
+            FuryMode.Changed += OnFuryChanged;
+            if (FuryMode.Active) OnFuryChanged(true);
+        }
+
+        void OnDisable() => FuryMode.Changed -= OnFuryChanged;
+
+        void OnFuryChanged(bool active)
+        {
+            if (!active) return;
+            committedUntil = 0f;
+            pendingReaction = false;
+            CancelInvoke(nameof(Cough));
+            CancelClassCough();
+            panicAt = Time.time + Random.Range(0f, 0.6f);
+            gestureEnd = Mathf.Min(gestureEnd, panicAt + 0.25f);
+        }
+
+        void CancelClassCough()
+        {
+            var reactions = GameManager.Instance?.Class;
+            // The exit hook clears the cough owner. WatchExit ignores fury.
+            if (reactions != null && reactions.IsCoughing(this)) reactions.ReactToExit(this);
         }
 
         void Start()
@@ -139,22 +166,39 @@ namespace GuessWhoFarted
             return Mathf.Clamp01(danger);
         }
 
+        void UpdatePanic(float t)
+        {
+            bool reacting = FuryMode.Active && t >= panicAt;
+            panic = Mathf.MoveTowards(panic, reacting ? 1f : 0f, Time.deltaTime * (reacting ? 6f : 2f));
+            if (!reacting) return;
+
+            if (TeacherView(out var eyes, out _, out _, out _))
+            {
+                LookAt(eyes, 0f);
+                Vector3 delta = eyes - transform.position;
+                delta.y = 0f;
+                cower = Mathf.MoveTowards(cower, delta.sqrMagnitude < 9f ? 1f : 0f, 6f * Time.deltaTime);
+            }
+        }
+
         void Update()
         {
             var gm = GameManager.Instance;
-            if (gm == null || gm.Result != MatchResult.None || Identity.IsOut)
+            if (gm == null || gm.Result != MatchResult.None || Identity.IsOut ||
+                (Identity.KnockedOut && (FuryMode.Active || panic > 0f)))
             {
                 CancelGesture();
                 return;
             }
 
             float t = Time.time;
+            if (FuryMode.Active || panic > 0f) UpdatePanic(t);
             if (pendingReaction && t >= gestureStart)
             {
                 pendingReaction = false;
                 LookAt(reactionPoint, gestureEnd - t);
             }
-            if (t >= nextIdle && t >= gestureEnd)
+            if (!FuryMode.Active && t >= nextIdle && t >= gestureEnd)
             {
                 nextIdle = t + Random.Range(9f, 18f);
                 if (Personality == Temperament.Sleepy && Danger() < 0.75f)
@@ -178,9 +222,16 @@ namespace GuessWhoFarted
                 float lean = gesture == Gesture.Flinch ? -0.07f : gesture == Gesture.Doze ? 0.06f : 0f;
                 if (gesture == Gesture.Cough || gesture == Gesture.Point)
                     sway += weight * Mathf.Sin((t - gestureStart) * 18f) * 0.022f;
+                if (panic > 0f)
+                {
+                    float bob = Mathf.Sin((t + bobOffset) * 10f) * 0.018f;
+                    sway = Mathf.Lerp(sway, bob - 0.11f * cower, panic);
+                    lean *= 1f - panic;
+                }
                 body.localPosition = bodyRestPosition + new Vector3(0, sway, lean * weight);
             }
 
+            if (FuryMode.Active) return;
             pressure += buildUpRate * Time.deltaTime;
             if (gm.Class.IsCoughing(this)) return;
             if (t - gm.Class.LastFart < gapAfterAnyFart)
@@ -245,12 +296,14 @@ namespace GuessWhoFarted
 
         void Cough()
         {
-            if (!Identity.IsOut && GameManager.Instance != null && GameManager.Instance.Result == MatchResult.None)
+            if (!FuryMode.Active && !Identity.IsOut &&
+                GameManager.Instance != null && GameManager.Instance.Result == MatchResult.None)
                 Sfx.PlayAt(Sfx.Cough, Identity.HeadPosition, 0.8f);
         }
 
         void CancelGesture()
         {
+            panic = cower = 0f;
             gesture = Gesture.None;
             pendingReaction = false;
             gestureEnd = committedUntil = 0f;
@@ -267,6 +320,11 @@ namespace GuessWhoFarted
 
         public void PrepareCough(float duration)
         {
+            if (FuryMode.Active)
+            {
+                CancelClassCough();
+                return;
+            }
             committedUntil = 0f;
             Pose(Gesture.Cough, duration);
         }
@@ -279,7 +337,7 @@ namespace GuessWhoFarted
 
         public void WatchExit(Vector3 seat)
         {
-            if (committedUntil > 0f) return;
+            if (FuryMode.Active || committedUntil > 0f) return;
             reactionPoint = seat;
             side = Mathf.Sign(transform.InverseTransformPoint(seat).x);
             var reaction = Personality == Temperament.Joker ? Gesture.Point : Gesture.Flinch;
@@ -289,7 +347,7 @@ namespace GuessWhoFarted
 
         public void ReactToSmell(Vector3 point, float distance)
         {
-            if (Time.time - Identity.LastFartTime < 1.5f) return;
+            if (FuryMode.Active || Time.time - Identity.LastFartTime < 1.5f) return;
             reactionPoint = point + Vector3.up * 0.65f;
             side = Mathf.Sign(transform.InverseTransformPoint(point).x);
             var reaction = Personality == Temperament.Joker ? Gesture.Point :
@@ -302,6 +360,22 @@ namespace GuessWhoFarted
 
         // Model-space wrist targets for the existing IK rig. Leave locomotion and the player's rig alone.
         public void AnimateHands(ref Vector3 left, ref Vector3 right)
+        {
+            if (FuryMode.Active && (Identity.IsOut || Identity.KnockedOut)) return;
+            AnimateGesture(ref left, ref right);
+            if (panic <= 0f) return;
+
+            float phase = (Time.time + bobOffset) * 34f;
+            float spread = Mathf.Lerp(0.43f, 0.15f, cower);
+            float height = Mathf.Lerp(0.48f, 0.73f, cower);
+            float shake = Mathf.Lerp(0.055f, 0.012f, cower);
+            float x = Mathf.Cos(phase) * shake;
+            float y = Mathf.Sin(phase) * shake;
+            left = Vector3.Lerp(left, new Vector3(-spread + x, height + y, 0.22f), panic);
+            right = Vector3.Lerp(right, new Vector3(spread + x, height - y, 0.22f), panic);
+        }
+
+        void AnimateGesture(ref Vector3 left, ref Vector3 right)
         {
             float k = PoseWeight;
             if (k <= 0f) return;
@@ -339,7 +413,7 @@ namespace GuessWhoFarted
 
         void LateUpdate()
         {
-            if (headBone == null) return;
+            if (headBone == null || (FuryMode.Active && Identity.KnockedOut)) return;
 
             if (Identity.IsOut || GameManager.Instance == null || GameManager.Instance.Result != MatchResult.None)
             {
@@ -363,11 +437,12 @@ namespace GuessWhoFarted
             // Turn the head toward the look point (yaw and a little pitch), smoothly and within limits.
             headBone.localRotation = headRest;
             Vector3 local = transform.InverseTransformDirection(lookPoint - headBone.position);
-            float targetYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -45f, 45f);
+            float yawLimit = 45f + 35f * panic;
+            float targetYaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -yawLimit, yawLimit);
             float targetPitch = Mathf.Clamp(-Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg, -25f, 25f);
             if (gesture == Gesture.Doze) targetPitch = Mathf.Lerp(targetPitch, 31f, PoseWeight);
             if (gesture == Gesture.Cough) targetPitch += 10f * PoseWeight;
-            float k = 1f - Mathf.Exp(-6f * Time.deltaTime);
+            float k = 1f - Mathf.Exp(-(6f + 6f * panic) * Time.deltaTime);
             lookYaw = Mathf.Lerp(lookYaw, targetYaw, k);
             lookPitch = Mathf.Lerp(lookPitch, targetPitch, k);
             Quaternion turn = transform.rotation * Quaternion.Euler(lookPitch, lookYaw, 0f) * Quaternion.Inverse(transform.rotation);
