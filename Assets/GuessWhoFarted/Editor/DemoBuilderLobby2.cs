@@ -59,8 +59,8 @@ namespace GuessWhoFarted.EditorTools
             foreach (var (y, color) in new[] { (0f, new Color(0.35f, 0.6f, 0.95f)), (Floor1, new Color(0.45f, 0.8f, 0.45f)), (Floor2, new Color(1f, 0.6f, 0.3f)) })
             {
                 var paint = Mat("WallPaint " + y, color);
-                foreach (var (pos, size) in new[] { (new Vector3(0f, y + 0.6f, D / 2f - 0.05f), new Vector3(W, 1.2f, 0.02f)), (new Vector3(0f, y + 0.6f, -D / 2f + 0.05f), new Vector3(W, 1.2f, 0.02f)),
-                                                    (new Vector3(-W / 2f + 0.05f, y + 0.6f, 0f), new Vector3(0.02f, 1.2f, D)), (new Vector3(W / 2f - 0.05f, y + 0.6f, 0f), new Vector3(0.02f, 1.2f, D)) })
+                foreach (var (pos, size) in new[] { (new Vector3(0f, y + 0.6f, D / 2f - 0.025f), new Vector3(W, 1.2f, 0.02f)), (new Vector3(0f, y + 0.6f, -D / 2f + 0.025f), new Vector3(W, 1.2f, 0.02f)),
+                                                    (new Vector3(-W / 2f + 0.025f, y + 0.6f, 0f), new Vector3(0.02f, 1.2f, D)), (new Vector3(W / 2f - 0.025f, y + 0.6f, 0f), new Vector3(0.02f, 1.2f, D)) })
                     NoCollider(Prim(PrimitiveType.Cube, "Wall Paint", root, pos, size, paint));
             }
 
@@ -158,16 +158,23 @@ namespace GuessWhoFarted.EditorTools
             for (int i = 0; i < StepCount; i++)
             {
                 float top = Floor1 * (i + 1) / StepCount;
-                // 0.6 m thick steps floating along the edge, so you can see (and walk) under the flight.
-                float bottom = Mathf.Max(0f, top - 0.6f);
+                // Solid down to the floor the flight starts on: with floating steps a gorilla could crawl under them into the atrium.
+                const float bottom = 0f;
                 Prim(PrimitiveType.Cube, "Step " + (i + 1), parent, new Vector3(startX + dir * (i + 0.5f) * StepRun, baseY + (top + bottom) / 2f, z),
                     new Vector3(StepRun, top - bottom, StairWidth), i % 2 == 0 ? a : b);
             }
-            // A rail on the atrium side.
-            float side = z + (z > 0f ? -1f : 1f) * (StairWidth / 2f - 0.05f);
-            var r = Prim(PrimitiveType.Cube, "Stair Rail", parent, new Vector3(0f, baseY + Floor1 / 2f + 1f, side), new Vector3(Mathf.Sqrt(run * run + Floor1 * Floor1), 0.07f, 0.07f),
-                Mat("UpperRail", new Color(0.95f, 0.75f, 0.2f), smoothness: 0.6f));
-            r.transform.localRotation = Quaternion.Euler(0f, 0f, dir * Mathf.Atan2(Floor1, run) * Mathf.Rad2Deg);
+            // Glass at the open ends of the flight, so walking straight on doesn't drop you into the atrium; you step off sideways onto the floor.
+            var endGlass = Mat("RailGlass", new Color(0.7f, 0.9f, 1f, 0.22f), transparent: true, smoothness: 0.9f);
+            Prim(PrimitiveType.Cube, "Stair End Glass", parent, new Vector3(startX + dir * (run + 0.02f), baseY + Floor1 + 0.6f, z), new Vector3(0.04f, 1.2f, StairWidth), endGlass);
+            if (baseY > 0f)
+                Prim(PrimitiveType.Cube, "Stair Start Glass", parent, new Vector3(startX - dir * 0.02f, baseY + 0.7f, z), new Vector3(0.04f, 1.4f, StairWidth), endGlass);
+            // A stepped glass wall on the atrium side, from the floor below up to 1 m over each step: no falling off or walking under the flight into the atrium.
+            float side = z + (z > 0f ? -1f : 1f) * (StairWidth / 2f - 0.02f);
+            for (int i = 0; i < StepCount; i++)
+            {
+                float h = Floor1 * (i + 1) / StepCount + 1f;
+                Prim(PrimitiveType.Cube, "Stair Side Glass", parent, new Vector3(startX + dir * (i + 0.5f) * StepRun, baseY + h / 2f, side), new Vector3(StepRun, h, 0.04f), endGlass);
+            }
         }
 
         /// <summary>Glass railings around the atrium at height <paramref name="y"/>; openings centred on the front/back edges and the sides.</summary>
@@ -219,7 +226,7 @@ namespace GuessWhoFarted.EditorTools
             foreach (var p in new[] { new Vector3(-AtriumX + 0.9f, 0f, -AtriumZ + 0.9f), new Vector3(AtriumX - 0.9f, 0f, -AtriumZ + 0.9f), new Vector3(-AtriumX + 0.9f, 0f, AtriumZ - 3.4f), new Vector3(AtriumX - 0.9f, 0f, AtriumZ - 3.4f) })
                 L2Prop("fiddleleaf_google", root, p, 0f, 2.2f);
             // A floor guide by the entrance: what is on each floor.
-            var guide = Sign(root, "Floor Guide", new Vector3(-10.5f, 2.4f, D / 2f - 0.06f), 0f);
+            var guide = Sign(root, "Floor Guide", new Vector3(-10.5f, 2.6f, D / 2f - 0.06f), 0f); // the backing is in front of the wall paint
             Panel(guide, "Backing", new Vector3(0f, 0f, 0.02f), new Vector2(3.4f, 2.6f), PanelSprite, PanelColor, 0.2f);
             PanelText("Title", guide, new Vector3(0f, 1f, 0f), "FLOOR GUIDE", 2.6f, new Vector2(3.2f, 0.45f)).color = new Color(1f, 0.85f, 0.25f);
             PanelText("Floors", guide, new Vector3(0f, -0.2f, 0f),
@@ -227,7 +234,7 @@ namespace GuessWhoFarted.EditorTools
                 "<color=#FF9955>2nd  GYM</color>  basketball, glass bridge,\ntargets, climbing wall\n" +
                 "<color=#77DD77>1st  RECESS</color>  playground,\nred light green light\n" +
                 "<color=#66AAFF>HALL</color>  start, wardrobe, courses",
-                1.45f, new Vector2(3.2f, 1.9f));
+                1.7f, new Vector2(3.2f, 1.9f));
 
             // School posters.
             FloorSign(root, "NO FARTING IN CLASS!", new Vector3(W / 2f - 0.06f, 2.7f, -9.5f), new Color(1f, 0.45f, 0.4f), 90f);
