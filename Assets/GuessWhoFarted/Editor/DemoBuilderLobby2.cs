@@ -54,6 +54,15 @@ namespace GuessWhoFarted.EditorTools
                     NoCollider(Prim(PrimitiveType.Cube, "Wall Band", root, pos, size, trim));
             }
 
+            // Painted lower walls, one school colour per floor (blue, green, orange), like school corridors.
+            foreach (var (y, color) in new[] { (0f, new Color(0.35f, 0.6f, 0.95f)), (Floor1, new Color(0.45f, 0.8f, 0.45f)), (Floor2, new Color(1f, 0.6f, 0.3f)) })
+            {
+                var paint = Mat("WallPaint " + y, color);
+                foreach (var (pos, size) in new[] { (new Vector3(0f, y + 0.6f, D / 2f - 0.05f), new Vector3(W, 1.2f, 0.02f)), (new Vector3(0f, y + 0.6f, -D / 2f + 0.05f), new Vector3(W, 1.2f, 0.02f)),
+                                                    (new Vector3(-W / 2f + 0.05f, y + 0.6f, 0f), new Vector3(0.02f, 1.2f, D)), (new Vector3(W / 2f - 0.05f, y + 0.6f, 0f), new Vector3(0.02f, 1.2f, D)) })
+                    NoCollider(Prim(PrimitiveType.Cube, "Wall Paint", root, pos, size, paint));
+            }
+
             // Pillars at the corners of the atrium, from the floor to the roof.
             var pillar = Mat("Pillar", new Color(0.92f, 0.9f, 0.86f), smoothness: 0.4f);
             foreach (float px in new[] { -AtriumX - 0.3f, AtriumX + 0.3f })
@@ -96,6 +105,19 @@ namespace GuessWhoFarted.EditorTools
             FloorSign(root, "2nd FLOOR  -  GYM", new Vector3(0f, Floor2 + 3.6f, D / 2f - 0.06f), new Color(1f, 0.6f, 0.35f));
             FloorSign(root, "ROOFTOP", new Vector3(0f, Roof + 2.4f, -D / 2f + 0.1f), Color.white, 180f);
             SchoolWindows(root);
+            // Cheerful background music for the lobby ("Happy Adventure (Loop)" by TinyWorlds, CC0), streamed, quiet, everywhere.
+            const string musicPath = SoundsDir + "Lobby/oga_happy_adventure.mp3";
+            var importer = (AudioImporter)AssetImporter.GetAtPath(musicPath);
+            var settings = importer.defaultSampleSettings;
+            settings.loadType = AudioClipLoadType.Streaming;
+            importer.defaultSampleSettings = settings;
+            importer.SaveAndReimport();
+            var music = root.gameObject.AddComponent<AudioSource>();
+            music.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(musicPath);
+            music.loop = true;
+            music.playOnAwake = true;
+            music.volume = 0.22f;
+            music.spatialBlend = 0f;
         }
 
         /// <summary>School windows on the side walls of the 1st and 2nd floor, with sky behind the glass.</summary>

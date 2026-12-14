@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-7708597084656699435
+--- !u!114 &-4215136622226666508
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -46,7 +46,7 @@ MonoBehaviour:
   maxNits:
     m_OverrideState: 1
     m_Value: 1000
---- !u!114 &-4941719950552125864
+--- !u!114 &-3042079305689871635
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -87,10 +87,10 @@ MonoBehaviour:
   m_Name: Realistic Volume
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: -7708597084656699435}
-  - {fileID: 7096065605549229054}
-  - {fileID: -4941719950552125864}
---- !u!114 &7096065605549229054
+  - {fileID: -4215136622226666508}
+  - {fileID: 4616487078337618747}
+  - {fileID: -3042079305689871635}
+--- !u!114 &4616487078337618747
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

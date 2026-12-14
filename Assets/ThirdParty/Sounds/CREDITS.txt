@@ -49,3 +49,5 @@ Version 26
 Version 31
 - Lobby/oga_glass_breaking.wav: "Glass Break" by TinyWorlds, OpenGameArt, CC0.
   https://opengameart.org/content/glass-break  (the glass bridge panels)
+- Lobby/oga_happy_adventure.mp3: "Happy Adventure (Loop)" by TinyWorlds, OpenGameArt, CC0.
+  https://opengameart.org/content/happy-adventure-loop  (lobby background music)
